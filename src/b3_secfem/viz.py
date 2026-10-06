@@ -211,6 +211,13 @@ def _extract_geometry(mesh: Any) -> tuple[np.ndarray, np.ndarray]:
     return nodes, dofmap[:, [0, 2, 3, 1]]
 
 
+def _tighten(fig) -> None:
+    """Skip tight_layout once a colorbar has pinned the layout engine."""
+    if fig.get_layout_engine() is not None:
+        return
+    fig.tight_layout()
+
+
 def plot_warping(
     res: SectionResult,
     mode: int | str,
@@ -307,7 +314,7 @@ def plot_warping(
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
+    _tighten(fig)
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
     return out_path
@@ -492,7 +499,7 @@ def plot_unit_load_fields(
             ax.set_ylabel("y [m]", color=_INK, fontsize=8)
     if title:
         fig.suptitle(title, fontsize=11, color=_INK)
-    fig.tight_layout()
+    _tighten(fig)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, bbox_inches="tight", facecolor="none")
