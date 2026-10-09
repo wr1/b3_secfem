@@ -1,7 +1,7 @@
 """UFL forms for the fenicsx chain solve.
 
 Implementation lives under ``backends.fenicsx.forms``. This module re-exports
-the public form helpers for historical imports (e.g. recovery, b3_invsec).
+the public form helpers for historical imports (e.g. recovery, b3_surrogate).
 """
 
 from __future__ import annotations

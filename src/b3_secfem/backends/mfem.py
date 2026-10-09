@@ -26,12 +26,12 @@ only a single grid::
 
 ``b3_af.afmesh`` writes one grid per region tag (one per unique material+angle pair),
 so every real blade section is multi-grid and this backend rejects it outright. It
-therefore cannot currently stand in for fenicsx in ``b3_invsec`` — which was the reason
+therefore cannot currently stand in for fenicsx in ``b3_surrogate`` — which was the reason
 to want it, since fenicsx's FFCx JIT makes each worker process heavy to start.
 
 To make it usable, in rough order of effort:
   1. multi-grid XDMF read (or read the mesh once and apply cell tags separately);
-  2. ``recover_strains`` — ``b3_invsec.evaluate`` needs the 7 unit-load strain fields,
+  2. ``recover_strains`` — ``b3_surrogate.evaluate`` needs the 7 unit-load strain fields,
      not just K/M.
 Until (1) and (2) land, ``solve(inp, backend="mfem")`` works only on single-region
 meshes.
