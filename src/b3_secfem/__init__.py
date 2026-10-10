@@ -48,10 +48,57 @@ def solve(inp, backend: str | None = None):
         The kwarg takes precedence and a copy of inp is made internally if needed.
     """
     from .solver import solve as _solve
+    from .backend import resolve
 
+    if backend == "cpp" or (backend is None and resolve(None) == "cpp"):
+        return _solve_cpp(inp)
     if backend is not None:
         inp = inp.model_copy(update={"backend": backend})
     return _solve(inp)
+
+
+def _solve_cpp(inp):
+    """solve() via the secfempp module (zero-copy numpy in/out); recovery is done in the same call."""
+    import meshio
+    import numpy as np
+
+    from .backend import cpp_module
+    from .recovery import UnitLoadStrainField
+    from .result import SectionResult
+
+    sf = cpp_module("secfempp")
+    m = meshio.read(str(inp.mesh_path))
+    quads = m.cells_dict["quad"]
+    pts = m.points[:, :2]
+    if inp.degree != 2:
+        raise ValueError("backend='cpp' implements degree=2 (Q2) only")
+    if inp.per_cell_material is not None:  # one region per cell
+        n = len(inp.per_cell_material)
+        beta = inp.per_cell_beta_deg if inp.per_cell_beta_deg is not None else np.zeros(n)
+        alpha = inp.per_cell_alpha_deg if inp.per_cell_alpha_deg is not None else np.zeros(n)
+        regions = {str(k + 1): dict(material={**mt.model_dump(), "name": mt.name or "m"}, name=mt.name or "m",
+                                    beta_deg=float(beta[k]), alpha_deg=float(alpha[k]))
+                   for k, mt in enumerate(inp.per_cell_material)}
+        tags = np.arange(1, n + 1, dtype=np.int32)
+    else:
+        tags = None
+        for v in m.cell_data_dict.values():
+            if "quad" in v:
+                tags = np.asarray(v["quad"], dtype=np.int32)
+                break
+        if tags is None:
+            tags = np.full(len(quads), next(iter(inp.region_materials)), dtype=np.int32)
+        regions = {str(t): dict(material={**r.material.model_dump(), "name": r.material.name or "m"},
+                                name=r.material.name or "m", beta_deg=r.beta_deg, alpha_deg=r.alpha_deg)
+                   for t, r in inp.region_materials.items()}
+    r = sf.solve_arrays(pts, quads, tags, regions)
+    ul = UnitLoadStrainField(epsilon=r["epsilon"], sigma=r["sigma"], cell_areas=r["cell_areas"],
+                             epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"])
+    K = r["K"]
+    return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="cpp",
+                         shear_center=tuple(r["shear_center"]), tension_center=tuple(r["tension_center"]),
+                         elastic_center=tuple(r["mass_center"]), mass_center=tuple(r["mass_center"]),
+                         K_section_xy=r["K_section_xy"], unit_load=ul, oci=np.arange(len(quads)))
 
 
 def recover_strains(result):

@@ -282,6 +282,8 @@ def recover_unit_load_strains(result: SectionResult) -> UnitLoadStrainField:
     The returned arrays have shape (6, n_cells, 6) with the same Voigt
     convention and cell ordering as ``recover_strains``.
     """
+    if getattr(result, "unit_load", None) is not None:  # backend='cpp': recovered in C++
+        return result.unit_load
     if (
         result.R is None
         or result.u_solutions is None
