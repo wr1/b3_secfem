@@ -101,8 +101,13 @@ def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
 
     assert res_default.backend == "fenicsx"
     assert res_explicit.backend == "fenicsx"
-    np.testing.assert_allclose(res_default.K, res_explicit.K, rtol=1e-12)
-    np.testing.assert_allclose(res_default.M, res_explicit.M, rtol=1e-12)
+    # Near-zero couplings (e.g. K[0,1] ~ 1e-7 vs diag ~ 7e8) are solver round-off: the
+    # ANBA4 shear chain does extra CG solves / PETSc + OpenBLAS dot products whose
+    # multithreaded reduction order is not bitwise reproducible (identical with
+    # OMP_NUM_THREADS=1). Compare those with an absolute floor scaled by the diagonal.
+    for a, b in ((res_default.K, res_explicit.K), (res_default.M, res_explicit.M)):
+        atol = 1e-12 * np.max(np.abs(np.diag(a)))
+        np.testing.assert_allclose(a, b, rtol=1e-12, atol=atol)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
