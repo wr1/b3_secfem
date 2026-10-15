@@ -1,5 +1,5 @@
 """Regression: full 6x6 vs ANBA4 on real blade sections with UD caps + sandwich cores (IEA22 55-86 m,
-se_blade_v2 61 m) and an ellipse with 50 mm carbon / glass caps, on identical meshes and materials.
+box blade 61 m) and an ellipse with 50 mm carbon / glass caps, on identical meshes and materials.
 
 Before the ANBA shear-chain port the chordwise shear K00 was 1e2-1e4x too low here (the solvability
 correction of the shear chain was missing, the unsolvable RHS part was projected away). Also checks
