@@ -14,6 +14,7 @@ BACKENDS = ("python", "cpp")
 
 def resolve(backend: str | None) -> str:
     b = (backend or os.environ.get("B3_BACKEND") or "python").lower()
+    b = {"py": "python"}.get(b, b)  # same alias as b3_drp2.backend
     if b not in BACKENDS:
         raise ValueError(f"backend={b!r} not in {BACKENDS}")
     return b
