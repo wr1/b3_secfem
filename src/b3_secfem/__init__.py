@@ -58,7 +58,11 @@ def solve(inp, backend: str | None = None):
 
 
 def _solve_cpp(inp):
-    """solve() via the secfempp module (zero-copy numpy in/out); recovery is done in the same call."""
+    """solve() via the secfempp module (zero-copy numpy in/out); recovery is done in the same call.
+
+    Recovery stays fused here (C++, one pass; plan 4.2, R18); the post band reads it through
+    :mod:`b3_post.recovery` (``unit_load_fields`` / ``recover``), never by re-solving.
+    """
     import meshio
     import numpy as np
 
