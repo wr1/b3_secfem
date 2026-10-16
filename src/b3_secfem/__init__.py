@@ -72,7 +72,17 @@ def _solve_cpp(inp):
 
     sf = cpp_module("secfempp")
     m = meshio.read(str(inp.mesh_path))
-    quads = m.cells_dict["quad"]
+    if "quad" in m.cells_dict:
+        quads = m.cells_dict["quad"]
+        cell_key = "quad"
+    elif "triangle" in m.cells_dict:
+        # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the
+        # playbook's secfempp batch path uses for cgfoil2 layered tri meshes)
+        tri = np.asarray(m.cells_dict["triangle"])
+        quads = np.column_stack([tri, tri[:, 2]])
+        cell_key = "triangle"
+    else:
+        raise ValueError(f"backend='cpp': {inp.mesh_path} has no quad or triangle cells ({list(m.cells_dict)})")
     pts = m.points[:, :2]
     if inp.degree != 2:
         raise ValueError("backend='cpp' implements degree=2 (Q2) only")
@@ -87,8 +97,8 @@ def _solve_cpp(inp):
     else:
         tags = None
         for v in m.cell_data_dict.values():
-            if "quad" in v:
-                tags = np.asarray(v["quad"], dtype=np.int32)
+            if cell_key in v:
+                tags = np.asarray(v[cell_key], dtype=np.int32)
                 break
         if tags is None:
             tags = np.full(len(quads), next(iter(inp.region_materials)), dtype=np.int32)
