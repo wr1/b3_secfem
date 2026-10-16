@@ -1,30 +1,18 @@
-"""Backend switch: Python (default) or the C++ ports via their pybind11 modules.
+"""Backend switch for b3_secfem: thin view on the single resolver :mod:`b3_core.backend` (plan A.1 / R11).
 
-``backend="cpp"`` per call, or ``B3_BACKEND=cpp`` in the environment. The C++ modules
-(b3_mshpp, b3_drp2pp, secfempp) mirror their treeparse++ CLIs 1:1 (treeparsepp/pybind.hpp);
-build them with ``-D<PROJECT>_PYTHON=ON`` and put the build dir on PYTHONPATH.
+``backend="cpp"`` per call, or ``B3_BACKEND=cpp`` in the environment; package default ``'python'``.
+The C++ modules mirror their treeparse++ CLIs 1:1 (treeparsepp/pybind.hpp).
 """
 from __future__ import annotations
 
-import importlib
-import os
+from b3_core.backend import BACKENDS, cpp_module
+from b3_core.backend import resolve as _resolve
 
-BACKENDS = ("python", "cpp")
+DEFAULT = 'python'
 
 
 def resolve(backend: str | None) -> str:
-    b = (backend or os.environ.get("B3_BACKEND") or "python").lower()
-    b = {"py": "python"}.get(b, b)  # same alias as b3_drp2.backend
-    if b not in BACKENDS:
-        raise ValueError(f"backend={b!r} not in {BACKENDS}")
-    return b
+    return _resolve(backend, default=DEFAULT)
 
 
-def cpp_module(name: str):
-    """Import a C++ module, with a build hint when it is missing."""
-    try:
-        return importlib.import_module(name)
-    except ImportError as e:  # pragma: no cover - environment dependent
-        raise ImportError(
-            f"backend='cpp' needs the {name} Python module: build {name} with "
-            f"-D{name.upper()}_PYTHON=ON and add its build dir to PYTHONPATH") from e
+__all__ = ["BACKENDS", "DEFAULT", "cpp_module", "resolve"]
