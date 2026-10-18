@@ -102,24 +102,12 @@ def solve(inp: SectionInput) -> SectionResult:
     A.setNearNullSpace(nullspace)
 
     linear_solver = inp.linear_solver
-    # Medium sections: GAMG setup dominates; auto-prefer LU under the default.
-    # Explicit linear_solver="gamg" still gets this path for ndof < 20k — set
-    # B3_SECFEM_FORCE_GAMG=1 to keep iterative GAMG on small systems.
-    if linear_solver == "gamg":
-        import os
-
-        if os.environ.get("B3_SECFEM_FORCE_GAMG", "").strip() not in (
-            "1",
-            "true",
-            "yes",
-        ):
-            ndof = int(V.dofmap.index_map.size_local) * int(V.dofmap.index_map_bs)
-            if ndof < 20_000:
-                log.info(
-                    "ndof=%s < 20000: using linear_solver=lu (set B3_SECFEM_FORCE_GAMG=1 to keep gamg)",
-                    ndof,
-                )
-                linear_solver = "lu"
+    # "auto" (the default): medium sections pay more for GAMG setup than for the solve, so LU below 20k dofs. An
+    # explicit "gamg" / "lu" / "ilu" is used as given (B3_SECFEM_FORCE_GAMG is gone).
+    if linear_solver == "auto":
+        ndof = int(V.dofmap.index_map.size_local) * int(V.dofmap.index_map_bs)
+        linear_solver = "lu" if ndof < 20_000 else "gamg"
+        log.info("ndof=%s: linear_solver auto -> %s", ndof, linear_solver)
 
     ksp = _make_ksp(A, mesh.comm, linear_solver)
 
