@@ -32,13 +32,6 @@ def _box(path, nx=16, ny=3):
     return len(quads)
 
 
-_C9 = pytest.mark.xfail(strict=True, reason=(
-    "C9 (pre-existing, not fixed): secfempp and fenicsx disagree when alpha_deg is not 0/90 (K rel 1e-4..1e-2; "
-    "beta-only and alpha in {0, 90} agree to 1e-13). Same numbers with the B6 secfempp module. The region test failed "
-    "in B6 too; the per-cell test passed in B6 only because B3_BACKEND=cpp made its reference cpp as well."))
-
-
-@_C9
 @pytest.mark.parametrize("angles", [(7.3, -82.0, 33.0), (45.0, 45.0, 45.0)])
 def test_region_mode_matches_fenicsx(tmp_path, angles):
     n = _box(tmp_path / "s.xdmf")
@@ -59,7 +52,6 @@ def test_region_mode_matches_fenicsx(tmp_path, angles):
     assert ul_cpp.epsilon.shape == (6, n, 6)
 
 
-@_C9
 def test_per_cell_mode_matches_fenicsx(tmp_path):
     n = _box(tmp_path / "s.xdmf")
     rng = np.random.default_rng(3)
@@ -79,3 +71,26 @@ def test_environment_is_ignored(tmp_path, monkeypatch):
     with pytest.raises(TypeError):
         solve(inp)
     assert solve(inp, backend="fenicsx").backend == "fenicsx"
+
+
+@pytest.mark.parametrize("backend", ["fenicsx", "cpp"])
+@pytest.mark.parametrize("angles", [(0.0, 30.0), (17.0, 45.0), (-60.0, -20.0)])
+def test_extension_shear_coupling_closed_form(tmp_path, backend, angles):
+    """C9: homogeneous section of one rotated orthotropic material. Uniform axial stress is the exact Saint-Venant
+    extension solution, so the beam compliance column of the axial force is the material compliance: S_zz A = s33,
+    S_xz A = s13, S_yz A = s23 (engineering shear). Before the fix fenicsx missed s13/s23 for beta, alpha != 0."""
+    from b3_secfem.rotation3d import rotate_stiffness_6x6
+    import meshio
+
+    _box(tmp_path / "s.xdmf")
+    b, a = angles
+    inp = SectionInput(mesh_path=tmp_path / "s.xdmf", linear_solver="lu",
+                       region_materials={k: RegionMat(material=CARBON, beta_deg=b, alpha_deg=a) for k in (1, 2, 3)})
+    S = np.linalg.inv(solve(inp, backend=backend).K)
+    m = meshio.read(str(tmp_path / "s.xdmf"))
+    P, Q = m.points[:, :2], m.cells_dict["quad"]
+    A = sum(0.5 * np.sum(P[q, 0] * np.roll(P[q, 1], -1) - np.roll(P[q, 0], -1) * P[q, 1]) for q in Q)
+    s = np.linalg.inv(rotate_stiffness_6x6(CARBON.C_local(), b, a))
+    assert np.isclose(S[2, 2] * A, s[2, 2], rtol=1e-9)
+    assert np.isclose(S[0, 2] * A, s[4, 2], rtol=1e-8, atol=1e-9 * s[2, 2])
+    assert np.isclose(S[1, 2] * A, s[3, 2], rtol=1e-8, atol=1e-9 * s[2, 2])

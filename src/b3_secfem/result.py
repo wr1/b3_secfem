@@ -62,6 +62,9 @@ class SectionResult(BaseModel):
     """
 
     u_solutions: list[Any] | None = None
+    d0_solutions: list[Any] | None = None
+    """fenicsx: the d_0 field per mode (UFL expression; the bending d_0 carries the shear-chain solvability
+    correction, so recovery must use it rather than rebuild the rigid kinematic)."""
     inplane_shear_warping: Any | None = None
     """Backend-specific warping field (dolfinx Function or mfem GridFunction)
     for the 7th in-plane-shear cell problem. Used by viz.plot_warping."""

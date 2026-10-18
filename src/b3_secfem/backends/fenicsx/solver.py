@@ -136,15 +136,41 @@ def solve(inp: SectionInput) -> SectionResult:
             V, ksp, fem.form(rhs), nullspace, name=f"d1_{i}"
         )
 
-    # Shear chains share d_1 with the corresponding bending chain
-    d1_fields[0] = d1_fields[4]  # Vx chain uses M_y bending warping
-    d1_fields[1] = d1_fields[3]  # Vy chain uses M_x bending warping
+    # Stage 2: shear chains (ANBA4 / Giavotto-Morandini; same as secfempp solver.hpp). For the x chain
+    # c0 = rigid translation, c1 = bending kinematic, c2 = bending warping, c3 = shear warping, with
+    # E c3 = M c1 - H c2. That RHS must be orthogonal to the axial and torsion rigid modes (solvability): c1, c2
+    # are corrected by combinations of the axial/torsion chains first, as anbax.py does. Projecting the
+    # unsolvable part away (nullspace.remove) instead was wrong for anisotropic coupling (C9: K off by 1e-4..1e-2
+    # when alpha is not 0/90; the extension-shear compliance of a homogeneous rotated orthotropic section missed
+    # its closed form s13/s23, which secfempp reproduces). The corrected bending pair (c1, c2) is also the bending
+    # mode (as in secfempp: UP[bend] = c1, U[bend] = c2).
+    ax0_vec, to0_vec = _rigid_vec(V, "axial"), _rigid_vec(V, "twist")
 
-    # Stage 2: solve d_2 for transverse shear.
-    for i in STAGE2_MODES:
-        rhs = chain_rhs_stage2(C_func, v, d0_fields[i], d1_fields[i])
-        d2_fields[i] = _solve_with_nullspace(
-            V, ksp, fem.form(rhs), nullspace, name=f"d2_{i}"
+    def _rhs2(c1, c2):
+        from dolfinx.fem.petsc import assemble_vector
+        from petsc4py import PETSc
+
+        b = assemble_vector(fem.form(chain_rhs_stage2(C_func, v, c1, c2)))
+        b.ghostUpdate(addv=PETSc.InsertMode.ADD, mode=PETSc.ScatterMode.REVERSE)
+        out = b.array.copy()  # owned entries; dot products below are serial (one process, as the solver is run)
+        b.destroy()
+        return out
+
+    va, vt = _rhs2(d0_fields[2], d1_fields[2]), _rhs2(d0_fields[5], d1_fields[5])
+    A2 = np.array([[va.dot(ax0_vec), vt.dot(ax0_vec)], [va.dot(to0_vec), vt.dot(to0_vec)]])
+    for sh, bend in ((0, 4), (1, 3)):
+        res = _rhs2(d0_fields[bend], d1_fields[bend])
+        xc = np.linalg.solve(A2, np.array([res.dot(ax0_vec), res.dot(to0_vec)]))
+        c2 = fem.Function(V, name=f"c2_{bend}")
+        c2.x.array[:] = (d1_fields[bend].x.array - xc[0] * d1_fields[2].x.array
+                         - xc[1] * d1_fields[5].x.array)
+        c2.x.scatter_forward()
+        c1 = d0_fields[bend] - xc[0] * d0_fields[2] - xc[1] * d0_fields[5]
+        d0_fields[bend], d1_fields[bend] = c1, c2
+        d0_fields[sh] = c1
+        d1_fields[sh] = c2
+        d2_fields[sh] = _solve_with_nullspace(
+            V, ksp, fem.form(chain_rhs_stage2(C_func, v, c1, c2)), nullspace, name=f"d2_{sh}"
         )
 
     # 7th cell problem: section-averaged in-plane shear stiffness.
@@ -220,6 +246,7 @@ def solve(inp: SectionInput) -> SectionResult:
         mass_center=centres["mass"],
         K_section_xy=K_section_xy,
         u_solutions=u_solutions,
+        d0_solutions=[d0_fields[i] for i in ALL_MODES],
         inplane_shear_warping=w_xy,
         C_func=C_func,
         Cmat_func=Cmat_func,
@@ -268,6 +295,23 @@ def _make_ksp(A: Any, comm: Any, linear_solver: str) -> Any:
         pc.setType(PETSc.PC.Type.GAMG)
         ksp.setTolerances(rtol=1e-10, atol=1e-14, max_it=2000)
     return ksp
+
+
+def _rigid_vec(V: Any, kind: str):
+    """Owned dof values (numpy) of the nodal interpolant of a rigid field (exact for P2): ``axial`` u = (0, 0, 1),
+    ``twist`` u = (-y, x, 0). Used as the solvability test functions of the shear chain."""
+    coords = V.tabulate_dof_coordinates()
+    bs = V.dofmap.index_map_bs
+    arr = np.zeros((coords.shape[0], bs))
+    if kind == "axial":
+        arr[:, 2] = 1.0
+    elif kind == "twist":
+        arr[:, 0] = -coords[:, 1]
+        arr[:, 1] = coords[:, 0]
+    else:
+        raise ValueError(kind)
+    n_owned = V.dofmap.index_map.size_local * bs
+    return arr.reshape(-1)[:n_owned].copy()
 
 
 def _solve_with_nullspace(

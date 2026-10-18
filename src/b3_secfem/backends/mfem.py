@@ -401,13 +401,24 @@ def solve(inp: SectionInput) -> SectionResult:
     d1: dict[int, np.ndarray] = {}
     for i in STAGE1_MODES:
         d1[i] = ksolve(-(Cmat @ d0[i]))
-    d1[0] = d1[4]  # Vx chain reuses My bending warping
-    d1[1] = d1[3]  # Vy chain reuses Mx bending warping
+    # Stage 2 (shear chains, ANBA4 / Giavotto-Morandini; same as secfempp and the fenicsx backend): the RHS
+    # Mmat c1 - (Cmat - Cmatᵀ) c2 must be orthogonal to the axial and torsion rigid modes; c1 (bending kinematic)
+    # and c2 (bending warping) are corrected by combinations of the axial/torsion chains first. The KKT solve
+    # used to project the unsolvable part away, which was wrong for anisotropic coupling (C9).
+    def rhs2(c1, c2):
+        return Mmat @ c1 - (Cmat @ c2 - Cmat.T @ c2)
 
-    # Stage 2: E d2 = Mmat d0 - (Cmat - Cmatᵀ) d1.
+    ax0, to0 = d0[2], d0[5]
+    va, vt = rhs2(d0[2], d1[2]), rhs2(d0[5], d1[5])
+    A2 = np.array([[va @ ax0, vt @ ax0], [va @ to0, vt @ to0]])
     d2: dict[int, np.ndarray] = {}
-    for i in STAGE2_MODES:
-        d2[i] = ksolve(Mmat @ d0[i] - (Cmat @ d1[i] - Cmat.T @ d1[i]))
+    for sh, bend in ((0, 4), (1, 3)):
+        res = rhs2(d0[bend], d1[bend])
+        xc = np.linalg.solve(A2, np.array([res @ ax0, res @ to0]))
+        d1[bend] = d1[bend] - xc[0] * d1[2] - xc[1] * d1[5]
+        d0[bend] = d0[bend] - xc[0] * d0[2] - xc[1] * d0[5]
+        d1[sh] = d1[bend]
+        d2[sh] = ksolve(rhs2(d0[bend], d1[bend]))
 
     # Total-strain field specs per mode: eps_total = eps_z(a) + eps_xy(b).
     a_dofs = {0: d1[4], 1: d1[3], 2: d0[2], 3: d0[3], 4: d0[4], 5: d0[5]}

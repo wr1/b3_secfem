@@ -34,7 +34,7 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from .forms import d0_kinematic, total_strain_voigt
+from .forms import total_strain_voigt
 from .result import SectionResult
 from .solver import ALL_MODES, STAGE2_MODES
 
@@ -157,10 +157,12 @@ def recover_strains(result: SectionResult) -> StrainField:
     v6 = ufl.TestFunction(W)
 
     primary = result.u_solutions
+    if result.d0_solutions is None:
+        raise ValueError("result lacks d0_solutions (fenicsx solve state); recovery needs the solved d_0 fields")
     for i in ALL_MODES:
         if primary[i] is None:
             continue
-        d0 = d0_kinematic(i, x)
+        d0 = result.d0_solutions[i]
         if i in STAGE2_MODES:
             # shear: d_1 is the corresponding bending warping
             bending_idx = 4 if i == 0 else 3
