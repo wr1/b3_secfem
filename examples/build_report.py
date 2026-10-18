@@ -62,7 +62,7 @@ def run_solid_rectangle() -> dict:
     )
     write_xdmf(path, m)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return {
         "label": "Solid rectangle",
         "subtitle": f"isotropic steel, {a*1000:.0f} x {b*1000:.0f} mm",
@@ -82,7 +82,7 @@ def run_hollow_cylinder() -> dict:
     R, t = 0.05, 0.005
     path, info = hollow_cylinder(OUT, R, t, n_circ=64, n_rad=4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     return {
         "label": "Hollow cylinder",
@@ -103,7 +103,7 @@ def run_solid_ellipse() -> dict:
     a, b = 0.06, 0.04
     path, info = solid_ellipse(OUT, a, b, n_circ=96, n_rad=12)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     return {
         "label": "Solid ellipse",
@@ -125,7 +125,7 @@ def run_hollow_ellipse() -> dict:
     a, b, t = 0.06, 0.04, 0.005
     path, info = hollow_ellipse(OUT, a, b, t, n_circ=64, n_rad=4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return {
         "label": "Hollow elliptical tube",
         "subtitle": f"semi-axes {a*1000:.0f} x {b*1000:.0f} mm, wall {t*1000:.0f} mm",
@@ -145,7 +145,7 @@ def run_i_beam() -> dict:
     t_f, t_w = 0.012, 0.008
     path, info = i_beam(OUT, b, h, t_w, t_f)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     A_web = (h - 2 * t_f) * t_w
     A_flanges = 2 * b * t_f
@@ -201,7 +201,7 @@ def run_hollow_airfoil_skin_only() -> dict:
         mesh_path=path,
         region_materials=_region_materials_for_hollow(info, glass, carbon),
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return {
         "label": "Hollow composite airfoil",
         "subtitle": "NACA 0024, glass-UD skin (3+3 mm) with carbon-UD spar caps (20 mm)",
@@ -227,7 +227,7 @@ def run_hollow_airfoil_with_web() -> dict:
         mesh_path=path,
         region_materials=_region_materials_for_hollow(info, glass, carbon),
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return {
         "label": "Hollow composite airfoil with shear web",
         "subtitle": "NACA 0024 with single carbon-UD shear web at 40% chord",

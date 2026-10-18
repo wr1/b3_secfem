@@ -114,7 +114,7 @@ def main() -> int:
         per_cell_material=[UD_CARBON] * info["n_cells"],
         per_cell_alpha_deg=np.full(info["n_cells"], alpha_deg),
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K_b3 = res.K
 
     print(f"UD-on-ellipse, alpha = {alpha_deg}°, n_cells = {n_cells}")

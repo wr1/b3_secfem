@@ -84,7 +84,7 @@ def main() -> None:
         per_cell_alpha_deg=np.zeros(len(mats)),
         backend="mfem",
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     print(repr(res))
     fields = recover_unit_load_strains(res)
 

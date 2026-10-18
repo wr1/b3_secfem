@@ -60,7 +60,7 @@ def main() -> int:
         m = glass if "glass" in name else carbon
         rmats[tag] = RegionMat(material=m, beta_deg=0.0, alpha_deg=float(theta_deg))
     inp = SectionInput(mesh_path=path, region_materials=rmats)
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
 
     print(f"K[Fz, Fz]    = {res.K[2, 2]:.3e}    (axial)")
     print(f"K[My, My]    = {res.K[4, 4]:.3e}    (chord-wise bending)")

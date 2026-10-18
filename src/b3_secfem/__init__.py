@@ -1,8 +1,9 @@
 """b3_secfem — composite cross-section property solver.
 
-Supports two backends (selected via SectionInput.backend or solve(..., backend=...)):
-- "fenicsx" (default): dolfinx + UFL + PETSc (full featured, the original implementation)
+Backends, selected explicitly per call ``solve(inp, backend=...)`` (required; no environment switch):
+- "fenicsx": dolfinx + UFL + PETSc (full featured, the original implementation)
 - "mfem": PyMFEM serial (mfem.ser) — independent numeric engine for cross-validation
+- "cpp": secfempp (pybind module)
 
 Pure-numpy surface (no FEM import required):
     IsotropicMaterial, OrthotropicMaterial, Material
@@ -36,25 +37,24 @@ from .result import SectionResult
 from .rotation3d import SEC_1, SEC_2, SEC_3, material_axes, rotate_stiffness_6x6
 
 
-def solve(inp, backend: str | None = None):
+def solve(inp, backend: str):
     """Run the 6-unit-load Saint-Venant solve.
 
     Parameters
     ----------
     inp : SectionInput
         Input specification (mesh + materials).
-    backend : str or None
-        Override the backend ("fenicsx" or "mfem"). If None, uses inp.backend.
-        The kwarg takes precedence and a copy of inp is made internally if needed.
+    backend : str
+        Required: "cpp" (secfempp), "fenicsx" or "mfem". There is no default and no environment switch
+        (B3_BACKEND / B3_SECFEM_BACKEND are not read).
     """
     from .solver import solve as _solve
-    from .backend import resolve
 
-    if backend == "cpp" or (backend is None and resolve(None) == "cpp"):
+    if backend == "cpp":
         return _solve_cpp(inp)
-    if backend is not None:
-        inp = inp.model_copy(update={"backend": backend})
-    return _solve(inp)
+    if backend not in ("fenicsx", "mfem"):
+        raise ValueError(f"b3_secfem.solve: backend={backend!r} not in ('cpp', 'fenicsx', 'mfem')")
+    return _solve(inp.model_copy(update={"backend": backend}))
 
 
 def _solve_cpp(inp):
@@ -87,9 +87,17 @@ def _solve_cpp(inp):
     if inp.degree != 2:
         raise ValueError("backend='cpp' implements degree=2 (Q2) only")
     if inp.per_cell_material is not None:  # one region per cell
+        from b3_core.ply_frame import PlyFrameError
+
         n = len(inp.per_cell_material)
-        beta = inp.per_cell_beta_deg if inp.per_cell_beta_deg is not None else np.zeros(n)
-        alpha = inp.per_cell_alpha_deg if inp.per_cell_alpha_deg is not None else np.zeros(n)
+        if inp.per_cell_beta_deg is None or inp.per_cell_alpha_deg is None:
+            raise PlyFrameError("b3_secfem._solve_cpp: per-cell placement (per_cell_beta_deg, per_cell_alpha_deg) is "
+                                f"required with per_cell_material ({n} cells); no zero default")
+        beta, alpha = np.asarray(inp.per_cell_beta_deg, float), np.asarray(inp.per_cell_alpha_deg, float)
+        bad = ~(np.isfinite(beta) & np.isfinite(alpha))
+        if bad.any():
+            raise PlyFrameError(f"b3_secfem._solve_cpp: {int(bad.sum())} cells (first: {np.flatnonzero(bad)[:20].tolist()}) "
+                                "have non-finite beta/alpha")
         regions = {str(k + 1): dict(material={**mt.model_dump(), "name": mt.name or "m"}, name=mt.name or "m",
                                     beta_deg=float(beta[k]), alpha_deg=float(alpha[k]))
                    for k, mt in enumerate(inp.per_cell_material)}
@@ -101,7 +109,8 @@ def _solve_cpp(inp):
                 tags = np.asarray(v[cell_key], dtype=np.int32)
                 break
         if tags is None:
-            tags = np.full(len(quads), next(iter(inp.region_materials)), dtype=np.int32)
+            raise ValueError(f"backend='cpp': {inp.mesh_path} has no cell tag array for the region materials "
+                             "(no single-region default)")
         regions = {str(t): dict(material={**r.material.model_dump(), "name": r.material.name or "m"},
                                 name=r.material.name or "m", beta_deg=r.beta_deg, alpha_deg=r.alpha_deg)
                    for t, r in inp.region_materials.items()}

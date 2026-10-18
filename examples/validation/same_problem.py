@@ -78,7 +78,7 @@ def _solve_secfem(coords, quads, mat, beta, alpha, work: Path, tag: str) -> np.n
         linear_solver="lu",
         degree=2,
     )
-    return np.asarray(solve(inp).K, dtype=float)
+    return np.asarray(solve(inp, backend=inp.backend).K, dtype=float)
 
 
 def _solve_anba(coords, quads, mat, fiber, plane) -> tuple[np.ndarray, list]:

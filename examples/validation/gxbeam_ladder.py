@@ -83,7 +83,7 @@ def _run_secfem(coords, quads, mat, alpha_deg, backend: str, vtu: Path) -> dict:
         backend=backend,  # type: ignore[arg-type]
         linear_solver="lu",
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return {
         "K_secfem_order": np.asarray(res.K).tolist(),
         "K_gxbeam_order": to_gxbeam_order(np.asarray(res.K)).tolist(),

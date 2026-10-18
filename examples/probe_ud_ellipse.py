@@ -79,7 +79,7 @@ def main() -> int:
             per_cell_material=[UD_CARBON] * info["n_cells"],
             per_cell_alpha_deg=np.full(info["n_cells"], ang_deg),
         )
-        res = solve(inp)
+        res = solve(inp, backend=inp.backend)
         K_us = to_gxbeam_order(res.K)
 
         # Print rows: gxbeam, b3_secfem, rel-err

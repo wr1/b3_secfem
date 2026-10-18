@@ -195,7 +195,7 @@ def main() -> int:
         per_cell_material=[STEEL] * info["n_cells"],
         per_cell_alpha_deg=np.degrees(info["theta"]),
     )
-    K_us = to_gxbeam_order(solve(inp).K)
+    K_us = to_gxbeam_order(solve(inp, backend=inp.backend).K)
     anba = anba_section_from_arrays(
         coords, quads, STEEL,
         fiber_orientation_deg=np.full(n_cells, 90.0),

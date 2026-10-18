@@ -41,7 +41,7 @@ def test_hollow_cylinder_axial_bending_torsion(tmp_path):
     path, info = hollow_cylinder(tmp_path, R, t, n_circ=64, n_rad=4)
 
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
     EA = iso.E * info["A"]
@@ -59,7 +59,7 @@ def test_hollow_cylinder_centres(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, _info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.mass_center, (0.0, 0.0), atol=1e-12)
@@ -70,7 +70,7 @@ def test_hollow_cylinder_shear(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     G = iso.E / (2 * (1 + iso.nu))
     K_shear_thin = G * info["A"] / 2.0
     # The Saint-Venant shear stiffness for a thin-wall tube is exactly G A / 2.
@@ -93,7 +93,7 @@ def test_solid_ellipse_axial_bending_torsion(tmp_path):
     a, b = 0.06, 0.04
     path, info = solid_ellipse(tmp_path, a, b, n_circ=96, n_rad=12)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
@@ -108,7 +108,7 @@ def test_solid_ellipse_centres(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, _ = solid_ellipse(tmp_path, 0.06, 0.04)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-6)
     np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-6)
     np.testing.assert_allclose(res.mass_center, (0.0, 0.0), atol=1e-6)
@@ -121,7 +121,7 @@ def test_hollow_ellipse_axial_and_bending(tmp_path):
     a, b, t = 0.06, 0.04, 0.005
     path, info = hollow_ellipse(tmp_path, a, b, t, n_circ=64, n_rad=4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     np.testing.assert_allclose(res.K[3, 3], iso.E * info["I_xx"], rtol=4e-2)
     np.testing.assert_allclose(res.K[4, 4], iso.E * info["I_yy"], rtol=4e-2)
@@ -141,7 +141,7 @@ def test_i_beam_axial_and_bending(tmp_path):
     t_f, t_w = 0.012, 0.008
     path, info = i_beam(tmp_path, b, h, t_w, t_f)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     np.testing.assert_allclose(res.K[3, 3], iso.E * info["I_xx"], rtol=4e-2)
     np.testing.assert_allclose(res.K[4, 4], iso.E * info["I_yy"], rtol=4e-2)
@@ -159,7 +159,7 @@ def test_i_beam_shear_carriers(tmp_path):
     t_f, t_w = 0.012, 0.008
     path, _info = i_beam(tmp_path, b, h, t_w, t_f)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
     A_web = (h - 2 * t_f) * t_w
@@ -252,7 +252,7 @@ def test_hollow_airfoil_skin_only(tmp_path):
         mesh_path=path,
         region_materials=_region_materials_for_hollow(info, glass, carbon),
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
 
     # Sanity: K diagonal entries finite and positive
     for i in range(6):
@@ -270,14 +270,14 @@ def test_shear_centre_symmetric_at_origin(tmp_path):
     path, _ = hollow_cylinder(tmp_path / "cyl", 0.05, 0.005, 64, 4)
     (tmp_path / "cyl").mkdir(exist_ok=True)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.shear_center, (0.0, 0.0), atol=1e-6)
 
     # I-beam (doubly symmetric)
     path, _ = i_beam(tmp_path / "ibeam", 0.10, 0.20, 0.008, 0.012)
     (tmp_path / "ibeam").mkdir(exist_ok=True)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.shear_center, (0.0, 0.0), atol=1e-6)
 
 
@@ -303,7 +303,7 @@ def test_shear_centre_offset_for_asymmetric_airfoil(tmp_path):
         mesh_path=path,
         region_materials=_region_materials_for_hollow(info, glass, carbon),
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     # Shear centre must be inside the chord [0, 1] and clearly different
     # from the elastic centre (otherwise the formula is degenerate).
     assert 0.0 <= res.shear_center[0] <= 1.0
@@ -334,7 +334,7 @@ def test_hollow_airfoil_with_web(tmp_path):
         mesh_path=path_no,
         region_materials=_region_materials_for_hollow(info_no, glass, carbon),
     )
-    res_no = solve(inp_no)
+    res_no = solve(inp_no, backend="fenicsx")
 
     path_w, info_w = airfoil_hollow(
         tmp_path / "with_web",
@@ -352,7 +352,7 @@ def test_hollow_airfoil_with_web(tmp_path):
         mesh_path=path_w,
         region_materials=_region_materials_for_hollow(info_w, glass, carbon),
     )
-    res_w = solve(inp_w)
+    res_w = solve(inp_w, backend="fenicsx")
 
     # Web should noticeably stiffen torsion and flap-wise bending
     assert res_w.K[5, 5] > 1.10 * res_no.K[5, 5]
@@ -373,6 +373,6 @@ def test_airfoil_solid_isotropic(tmp_path):
         tmp_path, chord=1.0, thickness=0.12, n_chord=32, n_thick=8
     )
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     assert res.K[4, 4] > 50.0 * res.K[3, 3]

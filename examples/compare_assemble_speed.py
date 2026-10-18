@@ -43,7 +43,7 @@ def main() -> None:
                 backend="mfem",
             )
             os.environ["B3_SECFEM_MFEM_ASSEMBLE"] = "numba"
-            solve(inp)  # compile numba + path
+            solve(inp, backend=inp.backend)  # compile numba + path
 
     head = (
         f"{'mesh':>9} {'ndof':>7} {'cells':>6} | "
@@ -151,12 +151,12 @@ def main() -> None:
                     backend=backend,
                     **({"linear_solver": "lu"} if backend == "fenicsx" else {}),
                 )
-                solve(inp)  # warm
+                solve(inp, backend=inp.backend)  # warm
                 best = float("inf")
                 res = None
                 for _ in range(repeats):
                     t0 = time.perf_counter()
-                    res = solve(inp)
+                    res = solve(inp, backend=inp.backend)
                     best = min(best, time.perf_counter() - t0)
                 assert res is not None
                 return best, res.K.copy()

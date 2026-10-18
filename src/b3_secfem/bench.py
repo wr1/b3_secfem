@@ -158,7 +158,7 @@ inp = SectionInput(mesh_path=mesh_path,
                    degree=2, backend=backend)
 
 t0 = time.perf_counter()
-res = solve(inp)
+res = solve(inp, backend=inp.backend)
 t1 = time.perf_counter()
 
 print(json.dumps({
@@ -253,7 +253,7 @@ inp = SectionInput(mesh_path=mesh_path,
                    region_materials={1: RegionMat(material=mat)},
                    degree=2, backend=backend)
 
-res = solve(inp)
+res = solve(inp, backend=inp.backend)
 t0 = time.perf_counter()
 basis = recover_strains(res)
 unit = recover_unit_load_strains(res)
@@ -519,7 +519,7 @@ times_recover = []
 K_ref = None
 for i in range(n_warm + 1):
     t0 = time.perf_counter()
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     t1 = time.perf_counter()
     times_solve.append(t1 - t0)
     if do_recover:

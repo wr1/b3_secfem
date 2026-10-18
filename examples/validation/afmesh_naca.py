@@ -146,7 +146,7 @@ def _solve_secfem(mesh: dict, *, swap: bool, work: Path) -> dict:
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K = np.asarray(res.K, dtype=float)
     return {
         "K": K.tolist(),

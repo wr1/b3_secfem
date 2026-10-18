@@ -94,7 +94,7 @@ def main() -> int:
         rmats[tag] = RegionMat(material=m, beta_deg=0.0, alpha_deg=float(theta_deg))
 
     inp = SectionInput(mesh_path=path, region_materials=rmats)
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
 
     print("Hollow composite airfoil (NACA 0024 + shear web)")
     print(f"  n_cells = {info['n_cells']}")

@@ -108,7 +108,7 @@ def main() -> int:
             per_cell_material=[STEEL] * info["n_cells"],
             per_cell_alpha_deg=np.degrees(info["theta"]),
         )
-        res = solve(inp)
+        res = solve(inp, backend=inp.backend)
         K_us = to_gxbeam_order(res.K)
 
         GJ_gx = float(K_gx[3, 3])

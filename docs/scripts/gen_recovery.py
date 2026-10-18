@@ -101,7 +101,7 @@ def _solve_secfem(coords, quads, mat, beta, alpha, work: Path, tag: str):
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return res, recover_unit_load_strains(res)
 
 
