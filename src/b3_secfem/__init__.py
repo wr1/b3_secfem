@@ -72,17 +72,23 @@ def _solve_cpp(inp):
 
     sf = cpp_module("secfempp")
     m = meshio.read(str(inp.mesh_path))
-    if "quad" in m.cells_dict:
-        quads = m.cells_dict["quad"]
-        cell_key = "quad"
-    elif "triangle" in m.cells_dict:
-        # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the
-        # playbook's secfempp batch path uses for cgfoil2 layered tri meshes)
-        tri = np.asarray(m.cells_dict["triangle"])
-        quads = np.column_stack([tri, tri[:, 2]])
-        cell_key = "triangle"
-    else:
-        raise ValueError(f"backend='cpp': {inp.mesh_path} has no quad or triangle cells ({list(m.cells_dict)})")
+    # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
+    # secfempp batch path uses for cgfoil2 layered tri meshes). Mixed tri3 + quad4 sections: the meshio blocks are
+    # the file's consecutive same-type runs, so concatenating them in block order keeps the file cell order and the
+    # per-cell material / frame arrays stay aligned. Any other cell type is an error (no block is ever skipped).
+    blocks = []
+    for cb in m.cells:
+        d = np.asarray(cb.data, dtype=np.int64)
+        if cb.type == "quad":
+            blocks.append(d)
+        elif cb.type == "triangle":
+            blocks.append(np.column_stack([d, d[:, 2]]))
+        else:
+            raise ValueError(f"backend='cpp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
+                             "triangle and quad cells are supported")
+    if not blocks:
+        raise ValueError(f"backend='cpp': {inp.mesh_path} has no quad or triangle cells")
+    quads = np.concatenate(blocks)
     pts = m.points[:, :2]
     if inp.degree != 2:
         raise ValueError("backend='cpp' implements degree=2 (Q2) only")
@@ -104,10 +110,9 @@ def _solve_cpp(inp):
         tags = np.arange(1, n + 1, dtype=np.int32)
     else:
         tags = None
-        for v in m.cell_data_dict.values():
-            if cell_key in v:
-                tags = np.asarray(v[cell_key], dtype=np.int32)
-                break
+        for v in m.cell_data.values():  # one array per block, block order = file cell order
+            tags = np.concatenate([np.asarray(b, dtype=np.int32).ravel() for b in v])
+            break
         if tags is None:
             raise ValueError(f"backend='cpp': {inp.mesh_path} has no cell tag array for the region materials "
                              "(no single-region default)")

@@ -89,6 +89,10 @@ def _load_mfem_mesh(inp: SectionInput) -> tuple[Any, np.ndarray | None, int]:
     path = Path(inp.mesh_path)
     m = meshio.read(str(path))
 
+    types = {cb.type for cb in m.cells}
+    if len(types) > 1:
+        raise ValueError(f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
+                         "(mixed tri + quad sections: backend='cpp')")
     # Find first 2D cell block
     cells = None
     ctype = None
