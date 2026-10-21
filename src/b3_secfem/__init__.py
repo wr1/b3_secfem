@@ -73,7 +73,7 @@ def _solve_cpp(inp):
     sf = cpp_module("secfempp")
     m = meshio.read(str(inp.mesh_path))
     # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
-    # secfempp batch path uses for cgfoil2 layered tri meshes). Mixed tri3 + quad4 sections: the meshio blocks are
+    # secfempp section / sections commands use for prepared b3_sec2dpp sections). Mixed tri3 + quad4 sections: the meshio blocks are
     # the file's consecutive same-type runs, so concatenating them in block order keeps the file cell order and the
     # per-cell material / frame arrays stay aligned. Any other cell type is an error (no block is ever skipped).
     blocks = []
