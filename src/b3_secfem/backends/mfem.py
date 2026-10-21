@@ -24,7 +24,7 @@ only a single grid::
     Error: Couldn't read file .../section.xdmf as xdmf
     XDMF reader: Only supports one grid right now.
 
-``b3_af.afmesh`` writes one grid per region tag (one per unique material+angle pair),
+The retired airfoil quad mesher wrote one grid per region tag (one per unique material+angle pair),
 so every real blade section is multi-grid and this backend rejects it outright. It
 therefore cannot currently stand in for fenicsx in ``b3_surrogate`` — which was the reason
 to want it, since fenicsx's FFCx JIT makes each worker process heavy to start.

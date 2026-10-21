@@ -27,7 +27,7 @@ PURE_TESTS := tests/test_materials.py tests/test_rotation3d.py tests/test_adapte
 help:
 	@echo "b3_secfem developer targets:"
 	@echo ""
-	@echo "  make install      - editable-install b3_mat, airfoilmesh, b3_secfem[dev] into the '$(MAMBA_ENV)' env (run once); point git at .githooks"
+	@echo "  make install      - editable-install b3_mat, b3_secfem[dev] into the '$(MAMBA_ENV)' env (run once); point git at .githooks"
 	@echo "  make test         - run the full test suite (requires prior 'make install')"
 	@echo "  make test-pure    - pure-Python tests only (no dolfinx; matches CI)"
 	@echo "  make smoke        - alias of test-pure (CI / pre-commit gate without fenicsx)"
@@ -42,14 +42,13 @@ help:
 
 docs-figures:
 	$(MAMBA_RUN) python docs/scripts/gen_frames.py
-	$(MAMBA_RUN) python docs/scripts/gen_recovery.py
 
 docs:
 	dockb $(or $(PORT),3777)
 
 install:
-	@echo "==> Installing local b3_mat + airfoilmesh (siblings) + b3_secfem[dev] into '$(MAMBA_ENV)'"
-	$(MAMBA_RUN) pip install -e ../b3_mat -e ../b3_af -e ".[dev]"
+	@echo "==> Installing local b3_mat (sibling) + b3_secfem[dev] into '$(MAMBA_ENV)'"
+	$(MAMBA_RUN) pip install -e ../b3_mat -e ".[dev]"
 	git config core.hooksPath .githooks
 
 test:
@@ -90,4 +89,4 @@ $(VENV)/pyvenv.cfg:
 	uv venv --python $(SYSTEM_PYTHON) --system-site-packages $(VENV)
 
 install-venv: $(VENV)/pyvenv.cfg
-	uv pip install -e ../b3_mat -e ../b3_af -e ".[dev]"
+	uv pip install -e ../b3_mat -e ".[dev]"

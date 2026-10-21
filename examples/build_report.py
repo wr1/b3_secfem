@@ -33,7 +33,6 @@ from b3_secfem import (
 )
 
 from b3_secfem._meshlib import (
-    airfoil_hollow,
     hollow_cylinder,
     hollow_ellipse,
     i_beam,
@@ -180,72 +179,6 @@ def _carbon_ud():
     )
 
 
-def _region_materials_for_hollow(info, glass, carbon):
-    region_materials = {}
-    for tag, mat_name, theta_deg in info["materials"]:
-        material = glass if "glass" in mat_name else carbon
-        region_materials[tag] = RegionMat(
-            material=material, beta_deg=0.0, alpha_deg=float(theta_deg),
-        )
-    return region_materials
-
-
-def run_hollow_airfoil_skin_only() -> dict:
-    glass = _glass_ud()
-    carbon = _carbon_ud()
-    path, info = airfoil_hollow(
-        OUT, naca="0024", chord=1.0, skin_t=0.005, spar_t=0.020,
-        web_loc=None, ds=0.04,
-    )
-    inp = SectionInput(
-        mesh_path=path,
-        region_materials=_region_materials_for_hollow(info, glass, carbon),
-    )
-    res = solve(inp, backend=inp.backend)
-    return {
-        "label": "Hollow composite airfoil",
-        "subtitle": "NACA 0024, glass-UD skin (3+3 mm) with carbon-UD spar caps (20 mm)",
-        "inp": inp,
-        "res": res,
-        "notes": [
-            f"n_cells = {info['n_cells']}",
-            "Skin = 2 plies glass UD (5 mm each), spar = 2 plies (5 mm glass + 20 mm carbon).",
-            "All plies fibre-aligned with beam axis (alpha = 0).",
-            "K[My, My] >> K[Mx, Mx] because chord >> thickness.",
-        ],
-    }
-
-
-def run_hollow_airfoil_with_web() -> dict:
-    glass = _glass_ud()
-    carbon = _carbon_ud()
-    path, info = airfoil_hollow(
-        OUT, naca="0024", chord=1.0, skin_t=0.005, spar_t=0.020,
-        web_loc=0.4, web_t=0.005, ds=0.04, wns=4,
-    )
-    inp = SectionInput(
-        mesh_path=path,
-        region_materials=_region_materials_for_hollow(info, glass, carbon),
-    )
-    res = solve(inp, backend=inp.backend)
-    return {
-        "label": "Hollow composite airfoil with shear web",
-        "subtitle": "NACA 0024 with single carbon-UD shear web at 40% chord",
-        "inp": inp,
-        "res": res,
-        "notes": [
-            f"n_cells = {info['n_cells']}",
-            "Same skin as the no-web case; one carbon-UD web (5 mm) at 40% chord.",
-            "Web closes the airfoil cell and raises K[Mz, Mz] (torsion) noticeably.",
-        ],
-    }
-
-
-# ---------------------------------------------------------------------------
-# Typst report writer
-# ---------------------------------------------------------------------------
-
-
 def _format_K(K: np.ndarray) -> str:
     labels = ["F_x", "F_y", "F_z", "M_x", "M_y", "M_z"]
     rows = []
@@ -345,8 +278,6 @@ def main() -> int:
         run_hollow_cylinder(),
         run_hollow_ellipse(),
         run_i_beam(),
-        run_hollow_airfoil_skin_only(),
-        run_hollow_airfoil_with_web(),
     ]
     typ_path = write_report(runs)
     print(f"Wrote {typ_path}")
