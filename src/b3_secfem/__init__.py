@@ -121,7 +121,8 @@ def _solve_cpp(inp):
                    for t, r in inp.region_materials.items()}
     r = sf.solve_arrays(pts, quads, tags, regions)
     ul = UnitLoadStrainField(epsilon=r["epsilon"], sigma=r["sigma"], cell_areas=r["cell_areas"],
-                             epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"])
+                             epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"],
+                             epsilon_xy=r["epsilon_xy"], sigma_xy=r["sigma_xy"])
     K = r["K"]
     return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="cpp",
                          shear_center=tuple(r["shear_center"]), tension_center=tuple(r["tension_center"]),

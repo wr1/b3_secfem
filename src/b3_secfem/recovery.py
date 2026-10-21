@@ -99,6 +99,11 @@ class UnitLoadStrainField(BaseModel):
     """(6, n_cells, 6) Voigt strain in the local (material) frame."""
     sigma_mat: np.ndarray | None = None
     """(6, n_cells, 6) Voigt stress in the local (material) frame."""
+    epsilon_xy: np.ndarray | None = None
+    """backend='cpp': (n_cells, 6) Voigt strain of the unit in-plane engineering shear (gamma_xy = 1, the
+    ``K_section_xy`` cell problem), cell-averaged like the six unit loads; global frame."""
+    sigma_xy: np.ndarray | None = None
+    """backend='cpp': (n_cells, 6) Voigt stress of the unit in-plane shear case; global frame."""
 
 
 def recover_strains(result: SectionResult) -> StrainField:
