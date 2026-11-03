@@ -48,7 +48,7 @@ def test_iso_rectangle_axial_stiffness(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     EA = iso_steel.E * a * b
     np.testing.assert_allclose(res.K[2, 2], EA, rtol=2e-2)
 
@@ -61,7 +61,7 @@ def test_iso_rectangle_bending_stiffness(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     Ixx = a * b**3 / 12.0
     Iyy = b * a**3 / 12.0
     np.testing.assert_allclose(res.K[3, 3], iso_steel.E * Ixx, rtol=5e-2)
@@ -76,7 +76,7 @@ def test_iso_rectangle_torsion_stiffness(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
     GJ_roark = 0.141 * G * a**4
     # Roark coefficient is 0.141 for square; coarse mesh gives ~10% error
@@ -91,7 +91,7 @@ def test_iso_rectangle_mass(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     m = iso_steel.rho * a * b
     np.testing.assert_allclose(res.M[0, 0], m, rtol=1e-9)
     np.testing.assert_allclose(res.M[1, 1], m, rtol=1e-9)
@@ -110,7 +110,7 @@ def test_iso_rectangle_transverse_shear(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
     K_shear_exact = (5.0 / 6.0) * G * a * b
     np.testing.assert_allclose(res.K[0, 0], K_shear_exact, rtol=2e-2)
@@ -126,7 +126,7 @@ def test_iso_rectangle_K_section_xy(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
     np.testing.assert_allclose(res.K_section_xy, G * a * b, rtol=1e-6)
 
@@ -139,7 +139,7 @@ def test_iso_rectangle_centres_at_origin(tmp_path, iso_steel):
         mesh_path=path,
         region_materials={1: RegionMat(material=iso_steel)},
     )
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.mass_center, (0.0, 0.0), atol=1e-12)

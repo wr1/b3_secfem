@@ -1,8 +1,9 @@
 """b3_secfem — composite cross-section property solver.
 
-Supports two backends (selected via SectionInput.backend or solve(..., backend=...)):
-- "fenicsx" (default): dolfinx + UFL + PETSc (full featured, the original implementation)
+Backends, selected explicitly per call ``solve(inp, backend=...)`` (required; no environment switch):
+- "fenicsx": dolfinx + UFL + PETSc (full featured, the original implementation)
 - "mfem": PyMFEM serial (mfem.ser) — independent numeric engine for cross-validation
+- "cpp": secfempp (pybind module)
 
 Pure-numpy surface (no FEM import required):
     IsotropicMaterial, OrthotropicMaterial, Material
@@ -36,22 +37,97 @@ from .result import SectionResult
 from .rotation3d import SEC_1, SEC_2, SEC_3, material_axes, rotate_stiffness_6x6
 
 
-def solve(inp, backend: str | None = None):
+def solve(inp, backend: str):
     """Run the 6-unit-load Saint-Venant solve.
 
     Parameters
     ----------
     inp : SectionInput
         Input specification (mesh + materials).
-    backend : str or None
-        Override the backend ("fenicsx" or "mfem"). If None, uses inp.backend.
-        The kwarg takes precedence and a copy of inp is made internally if needed.
+    backend : str
+        Required: "cpp" (secfempp), "fenicsx" or "mfem". There is no default and no environment switch
+        (B3_BACKEND / B3_SECFEM_BACKEND are not read).
     """
     from .solver import solve as _solve
 
-    if backend is not None:
-        inp = inp.model_copy(update={"backend": backend})
-    return _solve(inp)
+    if backend == "cpp":
+        return _solve_cpp(inp)
+    if backend not in ("fenicsx", "mfem"):
+        raise ValueError(f"b3_secfem.solve: backend={backend!r} not in ('cpp', 'fenicsx', 'mfem')")
+    return _solve(inp.model_copy(update={"backend": backend}))
+
+
+def _solve_cpp(inp):
+    """solve() via the secfempp module (zero-copy numpy in/out); recovery is done in the same call.
+
+    Recovery stays fused here (C++, one pass; plan 4.2, R18); the post band reads it through
+    :mod:`b3_post.recovery` (``unit_load_fields`` / ``recover``), never by re-solving.
+    """
+    import meshio
+    import numpy as np
+
+    from .backend import cpp_module
+    from .recovery import UnitLoadStrainField
+    from .result import SectionResult
+
+    sf = cpp_module("secfempp")
+    m = meshio.read(str(inp.mesh_path))
+    # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
+    # secfempp section / sections commands use for prepared b3_sec2dpp sections). Mixed tri3 + quad4 sections: the meshio blocks are
+    # the file's consecutive same-type runs, so concatenating them in block order keeps the file cell order and the
+    # per-cell material / frame arrays stay aligned. Any other cell type is an error (no block is ever skipped).
+    blocks = []
+    for cb in m.cells:
+        d = np.asarray(cb.data, dtype=np.int64)
+        if cb.type == "quad":
+            blocks.append(d)
+        elif cb.type == "triangle":
+            blocks.append(np.column_stack([d, d[:, 2]]))
+        else:
+            raise ValueError(f"backend='cpp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
+                             "triangle and quad cells are supported")
+    if not blocks:
+        raise ValueError(f"backend='cpp': {inp.mesh_path} has no quad or triangle cells")
+    quads = np.concatenate(blocks)
+    pts = m.points[:, :2]
+    if inp.degree != 2:
+        raise ValueError("backend='cpp' implements degree=2 (Q2) only")
+    if inp.per_cell_material is not None:  # one region per cell
+        from b3_core.ply_frame import PlyFrameError
+
+        n = len(inp.per_cell_material)
+        if inp.per_cell_beta_deg is None or inp.per_cell_alpha_deg is None:
+            raise PlyFrameError("b3_secfem._solve_cpp: per-cell placement (per_cell_beta_deg, per_cell_alpha_deg) is "
+                                f"required with per_cell_material ({n} cells); no zero default")
+        beta, alpha = np.asarray(inp.per_cell_beta_deg, float), np.asarray(inp.per_cell_alpha_deg, float)
+        bad = ~(np.isfinite(beta) & np.isfinite(alpha))
+        if bad.any():
+            raise PlyFrameError(f"b3_secfem._solve_cpp: {int(bad.sum())} cells (first: {np.flatnonzero(bad)[:20].tolist()}) "
+                                "have non-finite beta/alpha")
+        regions = {str(k + 1): dict(material={**mt.model_dump(), "name": mt.name or "m"}, name=mt.name or "m",
+                                    beta_deg=float(beta[k]), alpha_deg=float(alpha[k]))
+                   for k, mt in enumerate(inp.per_cell_material)}
+        tags = np.arange(1, n + 1, dtype=np.int32)
+    else:
+        tags = None
+        for v in m.cell_data.values():  # one array per block, block order = file cell order
+            tags = np.concatenate([np.asarray(b, dtype=np.int32).ravel() for b in v])
+            break
+        if tags is None:
+            raise ValueError(f"backend='cpp': {inp.mesh_path} has no cell tag array for the region materials "
+                             "(no single-region default)")
+        regions = {str(t): dict(material={**r.material.model_dump(), "name": r.material.name or "m"},
+                                name=r.material.name or "m", beta_deg=r.beta_deg, alpha_deg=r.alpha_deg)
+                   for t, r in inp.region_materials.items()}
+    r = sf.solve_arrays(pts, quads, tags, regions)
+    ul = UnitLoadStrainField(epsilon=r["epsilon"], sigma=r["sigma"], cell_areas=r["cell_areas"],
+                             epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"],
+                             epsilon_xy=r["epsilon_xy"], sigma_xy=r["sigma_xy"])
+    K = r["K"]
+    return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="cpp",
+                         shear_center=tuple(r["shear_center"]), tension_center=tuple(r["tension_center"]),
+                         elastic_center=tuple(r["mass_center"]), mass_center=tuple(r["mass_center"]),
+                         K_section_xy=r["K_section_xy"], unit_load=ul, oci=np.arange(len(quads)))
 
 
 def recover_strains(result):

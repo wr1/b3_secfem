@@ -41,17 +41,20 @@ def _build_input(spec: dict) -> SectionInput:
         }
     """
     rm: dict[int, RegionMat] = {}
-    for k, entry in spec.get("region_materials", {}).items():
+    # every region names its material type and both placement angles (no 0-deg / isotropic defaults)
+    for k, entry in spec["region_materials"].items():
         m = entry["material"]
-        if m.get("type") == "orthotropic":
+        kind = m.get("type")
+        if kind == "orthotropic":
             mat = OrthotropicMaterial(**{kk: v for kk, v in m.items() if kk != "type"})
-        else:
+        elif kind == "isotropic":
             mat = IsotropicMaterial(**{kk: v for kk, v in m.items() if kk != "type"})
-        rm[int(k)] = RegionMat(
-            material=mat,
-            beta_deg=entry.get("beta_deg", 0.0),
-            alpha_deg=entry.get("alpha_deg", 0.0),
-        )
+        else:
+            raise ValueError(f"region {k}: material type must be 'orthotropic' or 'isotropic', got {kind!r}")
+        miss = [a for a in ("beta_deg", "alpha_deg") if a not in entry]
+        if miss:
+            raise ValueError(f"region {k}: missing {miss} (placement angles are required)")
+        rm[int(k)] = RegionMat(material=mat, beta_deg=entry["beta_deg"], alpha_deg=entry["alpha_deg"])
     inp = SectionInput(
         mesh_path=Path(spec["mesh_path"]),
         degree=spec.get("degree", 2),

@@ -99,7 +99,7 @@ def main() -> int:
             per_cell_beta_deg=np.zeros(info["n_cells"]),
             per_cell_alpha_deg=np.full(info["n_cells"], ang_deg),
         )
-        res = solve(inp)
+        res = solve(inp, backend=inp.backend)
         K = to_gxbeam_order(res.K)
         b3_alpha[ang_deg] = K
         print(f"  {ang_deg:>6.1f} | {K[0,0]:>14.4e} | {K[4,4]:>14.4e} | {K[3,3]:>14.4e}")
@@ -119,7 +119,7 @@ def main() -> int:
             per_cell_beta_deg=np.full(info["n_cells"], ang_deg),
             per_cell_alpha_deg=np.zeros(info["n_cells"]),
         )
-        res = solve(inp)
+        res = solve(inp, backend=inp.backend)
         K = to_gxbeam_order(res.K)
         b3_beta[ang_deg] = K
         print(f"  {ang_deg:>6.1f} | {K[0,0]:>14.4e} | {K[4,4]:>14.4e} | {K[3,3]:>14.4e}")

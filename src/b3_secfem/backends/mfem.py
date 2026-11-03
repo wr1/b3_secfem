@@ -24,7 +24,7 @@ only a single grid::
     Error: Couldn't read file .../section.xdmf as xdmf
     XDMF reader: Only supports one grid right now.
 
-``b3_af.afmesh`` writes one grid per region tag (one per unique material+angle pair),
+The retired airfoil quad mesher wrote one grid per region tag (one per unique material+angle pair),
 so every real blade section is multi-grid and this backend rejects it outright. It
 therefore cannot currently stand in for fenicsx in ``b3_surrogate`` — which was the reason
 to want it, since fenicsx's FFCx JIT makes each worker process heavy to start.
@@ -89,6 +89,10 @@ def _load_mfem_mesh(inp: SectionInput) -> tuple[Any, np.ndarray | None, int]:
     path = Path(inp.mesh_path)
     m = meshio.read(str(path))
 
+    types = {cb.type for cb in m.cells}
+    if len(types) > 1:
+        raise ValueError(f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
+                         "(mixed tri + quad sections: backend='cpp')")
     # Find first 2D cell block
     cells = None
     ctype = None
@@ -401,13 +405,24 @@ def solve(inp: SectionInput) -> SectionResult:
     d1: dict[int, np.ndarray] = {}
     for i in STAGE1_MODES:
         d1[i] = ksolve(-(Cmat @ d0[i]))
-    d1[0] = d1[4]  # Vx chain reuses My bending warping
-    d1[1] = d1[3]  # Vy chain reuses Mx bending warping
+    # Stage 2 (shear chains, ANBA4 / Giavotto-Morandini; same as secfempp and the fenicsx backend): the RHS
+    # Mmat c1 - (Cmat - Cmatᵀ) c2 must be orthogonal to the axial and torsion rigid modes; c1 (bending kinematic)
+    # and c2 (bending warping) are corrected by combinations of the axial/torsion chains first. The KKT solve
+    # used to project the unsolvable part away, which was wrong for anisotropic coupling (C9).
+    def rhs2(c1, c2):
+        return Mmat @ c1 - (Cmat @ c2 - Cmat.T @ c2)
 
-    # Stage 2: E d2 = Mmat d0 - (Cmat - Cmatᵀ) d1.
+    ax0, to0 = d0[2], d0[5]
+    va, vt = rhs2(d0[2], d1[2]), rhs2(d0[5], d1[5])
+    A2 = np.array([[va @ ax0, vt @ ax0], [va @ to0, vt @ to0]])
     d2: dict[int, np.ndarray] = {}
-    for i in STAGE2_MODES:
-        d2[i] = ksolve(Mmat @ d0[i] - (Cmat @ d1[i] - Cmat.T @ d1[i]))
+    for sh, bend in ((0, 4), (1, 3)):
+        res = rhs2(d0[bend], d1[bend])
+        xc = np.linalg.solve(A2, np.array([res @ ax0, res @ to0]))
+        d1[bend] = d1[bend] - xc[0] * d1[2] - xc[1] * d1[5]
+        d0[bend] = d0[bend] - xc[0] * d0[2] - xc[1] * d0[5]
+        d1[sh] = d1[bend]
+        d2[sh] = ksolve(rhs2(d0[bend], d1[bend]))
 
     # Total-strain field specs per mode: eps_total = eps_z(a) + eps_xy(b).
     a_dofs = {0: d1[4], 1: d1[3], 2: d0[2], 3: d0[3], 4: d0[4], 5: d0[5]}

@@ -168,7 +168,7 @@ def main() -> int:
         per_cell_material=per_cell_mat,
         per_cell_alpha_deg=per_cell_alpha,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K_b3 = res.K   # natural [Fx, Fy, Fz, Mx, My, Mz]
     sc_b3 = np.asarray(res.shear_center)
     tc_b3 = np.asarray(res.tension_center)

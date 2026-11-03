@@ -98,7 +98,7 @@ def warm_up(
             backend="fenicsx",
             linear_solver=linear_solver,  # type: ignore[arg-type]
         )
-        res = solve(inp)
+        res = solve(inp, backend="fenicsx")
         if recover:
             recover_unit_load_strains(res)
     dt = time.perf_counter() - t0

@@ -34,7 +34,7 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 
-from .forms import d0_kinematic, total_strain_voigt
+from .forms import total_strain_voigt
 from .result import SectionResult
 from .solver import ALL_MODES, STAGE2_MODES
 
@@ -99,6 +99,11 @@ class UnitLoadStrainField(BaseModel):
     """(6, n_cells, 6) Voigt strain in the local (material) frame."""
     sigma_mat: np.ndarray | None = None
     """(6, n_cells, 6) Voigt stress in the local (material) frame."""
+    epsilon_xy: np.ndarray | None = None
+    """backend='cpp': (n_cells, 6) Voigt strain of the unit in-plane engineering shear (gamma_xy = 1, the
+    ``K_section_xy`` cell problem), cell-averaged like the six unit loads; global frame."""
+    sigma_xy: np.ndarray | None = None
+    """backend='cpp': (n_cells, 6) Voigt stress of the unit in-plane shear case; global frame."""
 
 
 def recover_strains(result: SectionResult) -> StrainField:
@@ -157,16 +162,13 @@ def recover_strains(result: SectionResult) -> StrainField:
     v6 = ufl.TestFunction(W)
 
     primary = result.u_solutions
+    if result.d0_solutions is None:
+        raise ValueError("result lacks d0_solutions (fenicsx solve state); recovery needs the solved d_0 fields")
     for i in ALL_MODES:
         if primary[i] is None:
             continue
-        d0 = d0_kinematic(i, x)
-        if getattr(result, "mode_fields", None) is not None:
-            from .kinematics import epsilon_z_voigt, voigt_strain
-
-            up, uu = result.mode_fields[i]
-            eps_total = epsilon_z_voigt(up) + voigt_strain(uu)
-        elif i in STAGE2_MODES:
+        d0 = result.d0_solutions[i]
+        if i in STAGE2_MODES:
             # shear: d_1 is the corresponding bending warping
             bending_idx = 4 if i == 0 else 3
             d1 = primary[bending_idx]
@@ -174,8 +176,7 @@ def recover_strains(result: SectionResult) -> StrainField:
         else:
             d1 = primary[i]
             d2 = None
-        if getattr(result, "mode_fields", None) is None:
-            eps_total = total_strain_voigt(i, d0, d1, d2)
+        eps_total = total_strain_voigt(i, d0, d1, d2)
 
         form = fem.form(ufl.inner(v6, eps_total) * ufl.dx)
         b = assemble_vector(form)
@@ -288,6 +289,8 @@ def recover_unit_load_strains(result: SectionResult) -> UnitLoadStrainField:
     The returned arrays have shape (6, n_cells, 6) with the same Voigt
     convention and cell ordering as ``recover_strains``.
     """
+    if getattr(result, "unit_load", None) is not None:  # backend='cpp': recovered in C++
+        return result.unit_load
     if (
         result.R is None
         or result.u_solutions is None

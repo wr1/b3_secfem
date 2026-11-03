@@ -48,7 +48,7 @@ def test_axial_recovery_isotropic(tmp_path):
     contraction) and eps_zz = 1, with negligible shear.
     """
     iso, _path, inp, _a, _b = _iso_rectangle(tmp_path, n=12)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     fields = recover_strains(res)
 
     eps_zz = fields.epsilon[2, :, 2].mean()
@@ -65,7 +65,7 @@ def test_axial_recovery_isotropic(tmp_path):
 def test_bending_recovery_eps_zz_linear_in_y(tmp_path):
     """Under unit kappa_x, eps_zz on the section is -y (linear distribution)."""
     _iso, _path, inp, _a, _b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     fields = recover_strains(res)
 
     # eps_zz over the section under kappa_x = 1 is -y. Cell areas times -y
@@ -82,7 +82,7 @@ def test_unit_load_resultants_are_identity(tmp_path):
     identity R @ inv(R) = I is exact.
     """
     _iso, _path, inp, _a, _b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     recovered = np.vstack(
         [assemble_resultants_from_sigma(ul.sigma[k], res.mesh) for k in range(6)]
@@ -111,7 +111,7 @@ def _rel_rms(got: np.ndarray, expect: np.ndarray, areas: np.ndarray) -> float:
 
 def test_unit_fz_sigma_zz_is_1_over_A(tmp_path):
     iso, _path, inp, a, b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     area = a * b
     mean_zz = _area_mean(ul.sigma[2, :, 2], ul.cell_areas)
@@ -126,7 +126,7 @@ def test_unit_fz_sigma_zz_is_1_over_A(tmp_path):
 
 def test_unit_mx_sigma_zz_is_y_over_I(tmp_path):
     _iso, _path, inp, a, b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     xy = _cell_centroids(res.mesh)
     Ixx = a * b**3 / 12.0
@@ -136,7 +136,7 @@ def test_unit_mx_sigma_zz_is_y_over_I(tmp_path):
 
 def test_unit_my_sigma_zz_is_minus_x_over_I(tmp_path):
     _iso, _path, inp, a, b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     xy = _cell_centroids(res.mesh)
     Iyy = b * a**3 / 12.0
@@ -146,7 +146,7 @@ def test_unit_my_sigma_zz_is_minus_x_over_I(tmp_path):
 
 def test_unit_fx_mean_tau_xz_is_1_over_A(tmp_path):
     _iso, _path, inp, a, b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     mean_xz = _area_mean(ul.sigma[0, :, 4], ul.cell_areas)
     np.testing.assert_allclose(mean_xz, 1.0 / (a * b), rtol=5e-2)
@@ -154,7 +154,7 @@ def test_unit_fx_mean_tau_xz_is_1_over_A(tmp_path):
 
 def test_unit_fy_mean_tau_yz_is_1_over_A(tmp_path):
     _iso, _path, inp, a, b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     mean_yz = _area_mean(ul.sigma[1, :, 3], ul.cell_areas)
     np.testing.assert_allclose(mean_yz, 1.0 / (a * b), rtol=5e-2)
@@ -162,7 +162,7 @@ def test_unit_fy_mean_tau_yz_is_1_over_A(tmp_path):
 
 def test_unit_mz_mean_sigma_zz_is_zero(tmp_path):
     _iso, _path, inp, _a, _b = _iso_rectangle(tmp_path, n=16)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     np.testing.assert_allclose(
         _area_mean(ul.sigma[5, :, 2], ul.cell_areas), 0.0, atol=1e-4
@@ -171,7 +171,7 @@ def test_unit_mz_mean_sigma_zz_is_zero(tmp_path):
 
 def test_plot_unit_load_fields_writes_png(tmp_path):
     _iso, _path, inp, _a, _b = _iso_rectangle(tmp_path, n=8)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     dest = tmp_path / "fields.png"
     plot_unit_load_fields(res, ul, dest, title="unit-load σ")
@@ -230,7 +230,7 @@ def test_material_frame_energy_matches_global_frame(tmp_path):
     energy, e.g. modal-strain-energy damping estimates).
     """
     _mat, _path, inp = _rotated_ortho_rectangle(tmp_path)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
 
     for k in range(6):
@@ -254,7 +254,7 @@ def test_epsilon_mat_differs_from_global_epsilon_when_rotated(tmp_path):
     not epsilon_mat was actually computed.
     """
     _mat, _path, inp = _rotated_ortho_rectangle(tmp_path)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
 
     mz = 5  # unit-load order is [Fx, Fy, Fz, Mx, My, Mz]
@@ -271,7 +271,7 @@ def test_sigma_mat_consistent_with_local_constitutive_law(tmp_path):
     not C_local @ epsilon_mat).
     """
     mat, _path, inp = _rotated_ortho_rectangle(tmp_path, beta_deg=33.0, alpha_deg=-12.0)
-    res = solve(inp)
+    res = solve(inp, backend="fenicsx")
     ul = recover_unit_load_strains(res)
     C_local = mat.C_local()
 

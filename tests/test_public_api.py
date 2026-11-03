@@ -98,7 +98,11 @@ def test_cli_parses_backend(monkeypatch, tmp_path: Path):
     spec = {
         "mesh_path": "x.xdmf",
         "region_materials": {
-            "1": {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000}}
+            "1": {
+                "material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},
+                "beta_deg": 0.0,
+                "alpha_deg": 0.0,
+            }
         },
     }
     p = tmp_path / "spec.json"

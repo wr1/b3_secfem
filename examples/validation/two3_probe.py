@@ -78,7 +78,7 @@ def _solve_secfem(coords, quads, mapping, backend: str, work: Path) -> dict:
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K = np.asarray(res.K, dtype=float)
     area = float(np.asarray(res.area)) if hasattr(res, "area") else None
     rec: dict = {

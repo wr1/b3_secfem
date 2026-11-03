@@ -19,7 +19,7 @@ def test_region_materials_path():
         region_materials={1: RegionMat(material=_iso(), beta_deg=15.0)},
     )
     assert inp.region_materials[1].beta_deg == 15.0
-    assert inp.linear_solver == "gamg"
+    assert inp.linear_solver == "auto"
 
 
 def test_linear_solver_option():

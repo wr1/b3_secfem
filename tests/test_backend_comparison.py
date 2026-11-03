@@ -132,9 +132,9 @@ def test_mfem_rectangle_matches_closed_form():
                 1: RegionMat(material=IsotropicMaterial(E=E, nu=nu, rho=rho))
             },
             degree=2,
-            backend="mfem",
+            
         )
-        res = solve(inp)
+        res = solve(inp, backend="mfem")
 
     assert res.backend == "mfem"
     assert np.isclose(res.K[2, 2], E * A, rtol=1e-9)  # E*A

@@ -61,7 +61,7 @@ def main() -> None:
                 mesh_path=path,
                 region_materials={1: RegionMat(material=glass, beta_deg=0.0, alpha_deg=alpha)},
             )
-            res = solve(inp)
+            res = solve(inp, backend=inp.backend)
             E_eff = res.K[2, 2] / (a * b)
             table.add_row(f"{alpha:.1f}", f"{res.K[2, 2]:.3e}", f"{E_eff:.3e}")
 

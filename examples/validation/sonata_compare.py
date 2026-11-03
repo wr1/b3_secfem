@@ -83,7 +83,7 @@ def _solve(coords, quads, mat, *, alpha, beta, backend, tag, work: Path) -> dict
         backend=backend,  # type: ignore[arg-type]
         linear_solver="lu",
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K = np.asarray(res.K, dtype=float)
     return {"K": K.tolist(), "K_diag": np.diag(K).tolist(), "EA": float(K[2, 2])}
 

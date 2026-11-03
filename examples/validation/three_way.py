@@ -167,7 +167,7 @@ def solve_secfem(
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return _pack_K(
         res.K,
         {

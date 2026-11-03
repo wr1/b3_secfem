@@ -60,12 +60,13 @@ class SectionInput(BaseModel):
     # few CG iterations; "lu" (direct, with a tiny shift for the 4-D kernel) and
     # "ilu" (cheap preconditioner) are better throughput defaults for that size.
     # mfem always uses a bordered KKT factorisation and ignores this field.
-    linear_solver: Literal["gamg", "lu", "ilu"] = Field(
-        "gamg",
+    linear_solver: Literal["auto", "gamg", "lu", "ilu"] = Field(
+        "auto",
         description=(
-            "fenicsx linear solver for E: 'gamg' (CG+GAMG; auto-switches to "
-            "'lu' when ndof < 20000 unless B3_SECFEM_FORCE_GAMG=1), "
-            "'lu' (direct, shifted), or 'ilu' (CG+ILU). Ignored by mfem."
+            "fenicsx linear solver for E: 'auto' ('lu' when ndof < 20000, else "
+            "'gamg'), 'gamg' (CG+GAMG, always), 'lu' (direct, shifted), or "
+            "'ilu' (CG+ILU). An explicit choice is honoured (no environment "
+            "override). Ignored by mfem."
         ),
     )
 

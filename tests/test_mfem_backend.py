@@ -70,7 +70,7 @@ def test_get_backend_fenicsx_always_available():
 
 
 def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
-    """solve(..., backend="fenicsx") must behave identically to the default."""
+    """solve() has no default backend (F27): omitting it is a TypeError; backend="fenicsx" solves."""
     # We only need the module to be importable; the actual heavy test that
     # exercises a full solve lives in test_iso_rectangle.py (which we can
     # also call with the kwarg).
@@ -96,18 +96,13 @@ def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
         region_materials={1: RegionMat(material=mat)},
     )
 
-    res_default = solve(inp)
+    with pytest.raises(TypeError):
+        solve(inp)
+    with pytest.raises(ValueError, match="not in"):
+        solve(inp, backend="nonexistent")
     res_explicit = solve(inp, backend="fenicsx")
-
-    assert res_default.backend == "fenicsx"
     assert res_explicit.backend == "fenicsx"
-    # Near-zero couplings (e.g. K[0,1] ~ 1e-7 vs diag ~ 7e8) are solver round-off: the
-    # ANBA4 shear chain does extra CG solves / PETSc + OpenBLAS dot products whose
-    # multithreaded reduction order is not bitwise reproducible (identical with
-    # OMP_NUM_THREADS=1). Compare those with an absolute floor scaled by the diagonal.
-    for a, b in ((res_default.K, res_explicit.K), (res_default.M, res_explicit.M)):
-        atol = 1e-12 * np.max(np.abs(np.diag(a)))
-        np.testing.assert_allclose(a, b, rtol=1e-12, atol=atol)
+    assert np.all(np.isfinite(res_explicit.K))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -150,9 +145,8 @@ def test_mfem_backend_full_solve_runs(tmp_path):
     inp = SectionInput(
         mesh_path=p,
         region_materials={1: RegionMat(material=mat)},
-        backend="mfem",
     )
-    res = solve(inp)
+    res = solve(inp, backend="mfem")
     assert res.backend == "mfem"
     assert res.K.shape == (6, 6)
     assert res.M.shape == (6, 6)
