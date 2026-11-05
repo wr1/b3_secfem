@@ -7,7 +7,6 @@ for fenicsx; numba is warmed once before measuring.
 Run:
     micromamba run -n b3secfem python examples/compare_assemble_speed.py
 """
-# ruff: noqa: B023 — timing closures are called within the loop iteration that defines them
 
 from __future__ import annotations
 
@@ -80,7 +79,7 @@ def main() -> None:
             C = np.tile(mat.C_local(), (n_cells, 1, 1))
             ndof = fes.GetVSize()
 
-            def time_asm(mode: str) -> float:
+            def time_asm(mode: str, C=C, fes=fes, mesh=mesh) -> float:
                 """Full E assembly including MFEM tabulation (bulk) or integrator."""
                 best = float("inf")
                 for _ in range(repeats):
@@ -107,7 +106,7 @@ def main() -> None:
             py_asm = time_asm("python")
             nb_asm = time_asm("numba") if _HAS_NUMBA else float("nan")
             # kernel-only (pre-tabulated) — shows numba ceil after tabulation fixed
-            def time_asm_kernel_only() -> float:
+            def time_asm_kernel_only(C=C, fes=fes, mesh=mesh) -> float:
                 tabs = tabulate_fes(mesh, fes)
                 best = float("inf")
                 for _ in range(repeats):
@@ -131,7 +130,7 @@ def main() -> None:
             n_fx = mesh_fx.topology.index_map(mesh_fx.topology.dim).size_local
             Cfx = np.tile(mat.C_local(), (n_fx, 1, 1))
 
-            def time_fx_asm() -> float:
+            def time_fx_asm(Cfx=Cfx, mesh_fx=mesh_fx) -> float:
                 best = float("inf")
                 for _ in range(repeats):
                     t0 = time.perf_counter()
@@ -142,7 +141,7 @@ def main() -> None:
             fx_asm = time_fx_asm()
 
             # --- full solve warm ---
-            def time_solve(backend: str, assemble_mode: str | None = None) -> tuple[float, np.ndarray]:
+            def time_solve(backend: str, assemble_mode: str | None = None, base=base) -> tuple[float, np.ndarray]:
                 if assemble_mode:
                     os.environ["B3_SECFEM_MFEM_ASSEMBLE"] = assemble_mode
                 elif "B3_SECFEM_MFEM_ASSEMBLE" in os.environ:
