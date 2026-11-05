@@ -224,14 +224,14 @@ def main() -> int:
     print("Relative error vs analytical (centroidal Iyy convention):")
     ref = (EA_an, GJ_sv, EIx_an, EIy_an_centroid)
     for label, *vals in refs[2:]:
-        rel = [(v - r) / r for v, r in zip(vals, ref)]
+        rel = [(v - r) / r for v, r in zip(vals, ref, strict=True)]
         print(f"  {label:<32} | " + " | ".join(f"{100*r:>13.2f}%" for r in rel))
 
     print()
     print("Relative error vs analytical (origin Iyy convention):")
     ref = (EA_an, GJ_sv, EIx_an, EIy_an_origin)
     for label, *vals in refs[2:]:
-        rel = [(v - r) / r for v, r in zip(vals, ref)]
+        rel = [(v - r) / r for v, r in zip(vals, ref, strict=True)]
         print(f"  {label:<32} | " + " | ".join(f"{100*r:>13.2f}%" for r in rel))
 
     return 0

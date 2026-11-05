@@ -29,7 +29,7 @@ def test_linear_solver_option():
         linear_solver="lu",
     )
     assert inp.linear_solver == "lu"
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):  # pydantic ValidationError
         SectionInput(
             mesh_path="x.xdmf",
             region_materials={1: RegionMat(material=_iso())},

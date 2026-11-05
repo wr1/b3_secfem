@@ -126,9 +126,9 @@ def main() -> int:
         sd = 1.0 / np.diag(S)
         names = ["Fx", "Fy", "Fz", "Mx", "My", "Mz"]
         print(f"  {label:<32} | "
-              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, diag)))
+              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, diag, strict=True)))
         print(f"  {'  └─ 1/S diagonal':<32} | "
-              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, sd)))
+              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, sd, strict=True)))
 
     report("gxbeam", K_gx)
     report("b3_secfem", K_b3)

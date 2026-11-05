@@ -7,6 +7,7 @@ for fenicsx; numba is warmed once before measuring.
 Run:
     micromamba run -n b3secfem python examples/compare_assemble_speed.py
 """
+# ruff: noqa: B023 — timing closures are called within the loop iteration that defines them
 
 from __future__ import annotations
 

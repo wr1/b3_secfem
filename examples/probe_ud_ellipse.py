@@ -87,7 +87,7 @@ def main() -> int:
         # so EA=K[0,0], GAx=K[1,1], GAy=K[2,2], GJ=K[3,3], EIx=K[4,4], EIy=K[5,5]
         gx_vals = [K_gx[i, i] for i in range(6)]
         us_vals = [K_us[i, i] for i in range(6)]
-        rel = [abs(u - g) / max(abs(g), 1e-30) for u, g in zip(us_vals, gx_vals)]
+        rel = [abs(u - g) / max(abs(g), 1e-30) for u, g in zip(us_vals, gx_vals, strict=True)]
         print(
             f"  {ang_deg:>6.1f} | gxbeam     | "
             + " | ".join(f"{v:>14.4e}" for v in gx_vals)
