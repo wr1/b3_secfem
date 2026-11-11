@@ -12,7 +12,7 @@ license = "MIT"
 # conda-forge/pixi, then create the project venv with
 # `uv venv --system-site-packages` so they remain visible.
 dependencies = [
-    "b3_core",
+    "b3_pipeline",
     "meshio>=5.3",
     # Standalone fenicsx environments need numpy<2 to match the ABI of the
     # system (apt) fenics-dolfinx / petsc4py build (numpy 1.26.x): re-pin there

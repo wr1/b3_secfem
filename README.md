@@ -71,7 +71,7 @@ Same zero as ANBA. Details: `docs/conventions/` (`dockb` → `/docs`).
 - Placement is a frame of three vectors `e1, e2, e3` (the columns of `RegionMat.frame` / `SectionInput.per_cell_frame`),
   orthonormal and right-handed (checked by `b3_mat.matdb_json.frame_from_vectors`); never Euler angles.
   - identity: `mat_1 → +x`, `mat_2 → +y`, `mat_3 → +z`. Spanwise UD has `e1 = ±z`.
-  - b3_2d feeds `b3_core.ply_frame.section_frame` of the contract (normal projected into the section plane, prismatic).
+  - b3_2d feeds `b3_2d.secfem.prep.prismatic_frame` of the contract (normal projected into the section plane, prismatic).
 - Force order: **`[Fx, Fy, Fz, Mx, My, Mz]`**.
 - SONATA / ANBA drop-in: same card, `anba_to_secfem_input(card, fiber, plane)` gives the frame `anba_frame(fiber, plane)`;
   `anba_angles(frame)` goes back. Angles exist only at that boundary. Do not rewrite E2/E3.

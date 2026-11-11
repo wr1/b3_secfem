@@ -340,7 +340,7 @@ def resolve_assemble_mode() -> str:
     """``B3_SECFEM_MFEM_ASSEMBLE``: bulk (default) | python | numba | numpy.
 
     Assembly implementation only (same bilinear form; results differ by summation order), so it stays an env knob
-    (allowlisted in b3_core no_fallback_allowlist.txt). An unknown value raises instead of silently picking bulk.
+    (allowlisted in tests/no_fallback_allowlist.txt). An unknown value raises instead of silently picking bulk.
     """
     raw = os.environ.get("B3_SECFEM_MFEM_ASSEMBLE", "bulk").strip().lower()
     if raw in ("bulk", "auto", ""):

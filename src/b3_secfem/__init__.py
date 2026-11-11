@@ -63,7 +63,7 @@ def _solve_cpp(inp):
     import meshio
     import numpy as np
 
-    from b3_core.tools import require
+    from b3_pipeline.tools import require
 
     from .recovery import UnitLoadStrainField
     from .result import SectionResult
