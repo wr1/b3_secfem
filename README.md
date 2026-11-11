@@ -81,14 +81,15 @@ Same zero as ANBA. Details: `docs/conventions/` (`dockb` → `/docs`).
 ## Backends
 
 ```python
-res = solve(inp)                 # fenicsx (default)
-res = solve(inp, backend="mfem") # cross-check engine
+res = solve(inp, backend="fenicsx")   # engine is required: fenicsx | mfem | secfempp
+res = solve(inp, backend="mfem")      # cross-check engine
 ```
 
 | Backend | Role |
 |---------|------|
 | **`fenicsx`** | Production path: full `SectionResult` (K, M, centres, recovery). PETSc null-space on the in-plane operator. |
 | **`mfem`** | Independent PyMFEM serial engine for validation (~1e-11 on K/M/centres vs fenicsx). Bulk/numba assembly by default when numba is installed. Multi-grid XDMF / some recovery paths still limited — see backend module docstring. |
+| **`secfempp`** | The secfempp package (C++, pybind; Q2 quads, triangles as degenerate quads); needed only when a chain names `twod_secfem:secfempp`. |
 
 `mfem` is a core dependency on Linux (`scipy` for the bordered KKT solve) and is omitted on Windows (PyMFEM has no Windows build). Prefer fenicsx for real multi-region sections and invsec.
 
