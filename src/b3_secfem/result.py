@@ -76,7 +76,7 @@ class SectionResult(BaseModel):
     mesh: Any | None = None
     oci: np.ndarray | None = None
     unit_load: Any | None = None
-    """backend='cpp': UnitLoadStrainField computed in C++ (returned by recover_unit_load_strains)."""
+    """backend='secfempp': UnitLoadStrainField computed in C++ (returned by recover_unit_load_strains)."""
     """Map from dolfinx cell index to input-spec cell index, or identity."""
 
     @property

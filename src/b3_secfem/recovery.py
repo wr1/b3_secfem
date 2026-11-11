@@ -100,10 +100,10 @@ class UnitLoadStrainField(BaseModel):
     sigma_mat: np.ndarray | None = None
     """(6, n_cells, 6) Voigt stress in the local (material) frame."""
     epsilon_xy: np.ndarray | None = None
-    """backend='cpp': (n_cells, 6) Voigt strain of the unit in-plane engineering shear (gamma_xy = 1, the
+    """backend='secfempp': (n_cells, 6) Voigt strain of the unit in-plane engineering shear (gamma_xy = 1, the
     ``K_section_xy`` cell problem), cell-averaged like the six unit loads; global frame."""
     sigma_xy: np.ndarray | None = None
-    """backend='cpp': (n_cells, 6) Voigt stress of the unit in-plane shear case; global frame."""
+    """backend='secfempp': (n_cells, 6) Voigt stress of the unit in-plane shear case; global frame."""
 
 
 def recover_strains(result: SectionResult) -> StrainField:
@@ -289,7 +289,7 @@ def recover_unit_load_strains(result: SectionResult) -> UnitLoadStrainField:
     The returned arrays have shape (6, n_cells, 6) with the same Voigt
     convention and cell ordering as ``recover_strains``.
     """
-    if getattr(result, "unit_load", None) is not None:  # backend='cpp': recovered in C++
+    if getattr(result, "unit_load", None) is not None:  # backend='secfempp': recovered in C++
         return result.unit_load
     if (
         result.R is None

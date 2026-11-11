@@ -1,4 +1,4 @@
-"""backend='cpp' (secfempp pybind module) vs fenicsx on off-axis / coupled / per-cell sections."""
+"""backend='secfempp' (secfempp pybind module) vs fenicsx on off-axis / coupled / per-cell sections."""
 from b3_secfem.adapters import anba_frame
 import numpy as np
 import pytest
@@ -39,8 +39,8 @@ def test_region_mode_matches_fenicsx(tmp_path, angles):
     regs = {k + 1: RegionMat(material=CARBON if k != 1 else FOAM, frame=anba_frame(a, 17.0 * k))
             for k, a in enumerate(angles)}
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", region_materials=regs, linear_solver="lu")
-    ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="cpp")
-    assert cpp.backend == "cpp"
+    ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="secfempp")
+    assert cpp.backend == "secfempp"
     assert np.abs(cpp.K - ref.K).max() / np.abs(ref.K).max() < 1e-8
     assert np.abs(cpp.M - ref.M).max() / np.abs(ref.M).max() < 1e-10
     for c in ("shear_center", "tension_center", "mass_center"):
@@ -61,21 +61,20 @@ def test_per_cell_mode_matches_fenicsx(tmp_path):
     kw = dict(per_cell_material=mats, per_cell_frame=np.stack([anba_frame(a, b) for b, a in zip(beta, alpha)]),
               linear_solver="lu")
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", **kw)
-    ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="cpp")
+    ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="secfempp")
     assert np.abs(cpp.K - ref.K).max() / np.abs(ref.K).max() < 1e-8
 
 
-def test_environment_is_ignored(tmp_path, monkeypatch):
-    """F27: B3_BACKEND is not read; the backend is a required argument."""
+def test_backend_is_required(tmp_path):
+    """F27: the backend is a required argument (no environment read)."""
     _box(tmp_path / "s.xdmf")
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", region_materials={k: RegionMat(material=CARBON, frame=np.eye(3)) for k in (1, 2, 3)})
-    monkeypatch.setenv("B3_BACKEND", "cpp")
     with pytest.raises(TypeError):
         solve(inp)
     assert solve(inp, backend="fenicsx").backend == "fenicsx"
 
 
-@pytest.mark.parametrize("backend", ["fenicsx", "cpp"])
+@pytest.mark.parametrize("backend", ["fenicsx", "secfempp"])
 @pytest.mark.parametrize("angles", [(0.0, 30.0), (17.0, 45.0), (-60.0, -20.0)])
 def test_extension_shear_coupling_closed_form(tmp_path, backend, angles):
     """C9: homogeneous section of one rotated orthotropic material. Uniform axial stress is the exact Saint-Venant

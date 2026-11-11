@@ -3,7 +3,7 @@
 Backends, selected explicitly per call ``solve(inp, backend=...)`` (required; no environment switch):
 - "fenicsx": dolfinx + UFL + PETSc (full featured, the original implementation)
 - "mfem": PyMFEM serial (mfem.ser) — independent numeric engine for cross-validation
-- "cpp": secfempp (pybind module)
+- "secfempp": the secfempp package (pybind module)
 
 Pure-numpy surface (no FEM import required):
     IsotropicMaterial, OrthotropicMaterial, Material
@@ -43,15 +43,14 @@ def solve(inp, backend: str):
     inp : SectionInput
         Input specification (mesh + materials).
     backend : str
-        Required: "cpp" (secfempp), "fenicsx" or "mfem". There is no default and no environment switch
-        (B3_BACKEND / B3_SECFEM_BACKEND are not read).
+        Required: "secfempp", "fenicsx" or "mfem". There is no default and no environment switch.
     """
     from .solver import solve as _solve
 
-    if backend == "cpp":
+    if backend == "secfempp":
         return _solve_cpp(inp)
     if backend not in ("fenicsx", "mfem"):
-        raise ValueError(f"b3_secfem.solve: backend={backend!r} not in ('cpp', 'fenicsx', 'mfem')")
+        raise ValueError(f"b3_secfem.solve: backend={backend!r} not in ('secfempp', 'fenicsx', 'mfem')")
     return _solve(inp.model_copy(update={"backend": backend}))
 
 
@@ -64,11 +63,12 @@ def _solve_cpp(inp):
     import meshio
     import numpy as np
 
-    from .backend import cpp_module
+    from b3_core.tools import require
+
     from .recovery import UnitLoadStrainField
     from .result import SectionResult
 
-    sf = cpp_module("secfempp")
+    sf = require("secfempp", what="b3_secfem backend='secfempp'")
     m = meshio.read(str(inp.mesh_path))
     # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
     # secfempp section / sections commands use for prepared b3_sec2dpp sections). Mixed tri3 + quad4 sections: the meshio blocks are
@@ -82,14 +82,14 @@ def _solve_cpp(inp):
         elif cb.type == "triangle":
             blocks.append(np.column_stack([d, d[:, 2]]))
         else:
-            raise ValueError(f"backend='cpp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
+            raise ValueError(f"backend='secfempp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
                              "triangle and quad cells are supported")
     if not blocks:
-        raise ValueError(f"backend='cpp': {inp.mesh_path} has no quad or triangle cells")
+        raise ValueError(f"backend='secfempp': {inp.mesh_path} has no quad or triangle cells")
     quads = np.concatenate(blocks)
     pts = m.points[:, :2]
     if inp.degree != 2:
-        raise ValueError("backend='cpp' implements degree=2 (Q2) only")
+        raise ValueError("backend='secfempp' implements degree=2 (Q2) only")
     # secfempp spec v3: canonical matdb (one entry per distinct card) + per-region frame vectors (columns e1, e2, e3)
     from b3_mat import matdb_json as mj
 
@@ -118,7 +118,7 @@ def _solve_cpp(inp):
             tags = np.concatenate([np.asarray(b, dtype=np.int32).ravel() for b in v])
             break
         if tags is None:
-            raise ValueError(f"backend='cpp': {inp.mesh_path} has no cell tag array for the region materials "
+            raise ValueError(f"backend='secfempp': {inp.mesh_path} has no cell tag array for the region materials "
                              "(no single-region default)")
         regions = {str(t): _region(r.material, r.frame) for t, r in inp.region_materials.items()}
     r = sf.solve_arrays(pts, quads, tags, mj.document(mats), regions)
@@ -126,7 +126,7 @@ def _solve_cpp(inp):
                              epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"],
                              epsilon_xy=r["epsilon_xy"], sigma_xy=r["sigma_xy"])
     K = r["K"]
-    return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="cpp",
+    return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="secfempp",
                          shear_center=tuple(r["shear_center"]), tension_center=tuple(r["tension_center"]),
                          elastic_center=tuple(r["mass_center"]), mass_center=tuple(r["mass_center"]),
                          K_section_xy=r["K_section_xy"], unit_load=ul, oci=np.arange(len(quads)))

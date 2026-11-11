@@ -1,4 +1,4 @@
-"""backend='cpp' on mixed tri3 + quad4 sections: one (m, 4) array in file cell order (triangles as [a, b, c, c])."""
+"""backend='secfempp' on mixed tri3 + quad4 sections: one (m, 4) array in file cell order (triangles as [a, b, c, c])."""
 import numpy as np
 import pytest
 import pyvista as pv
@@ -52,7 +52,7 @@ def run(path, cells, seed=3):
     src = [c[-1] for c in cells]  # a split quad's two triangles carry its material / frame
     inp = SectionInput(mesh_path=path, degree=2, per_cell_material=[mat[s] for s in src],
                        per_cell_frame=np.stack([anba_frame(alpha[s], beta[s]) for s in src]))
-    return solve(inp, backend="cpp")
+    return solve(inp, backend="secfempp")
 
 
 def rel(a, b):
