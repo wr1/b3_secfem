@@ -7,8 +7,7 @@ Backends, selected explicitly per call ``solve(inp, backend=...)`` (required; no
 
 Pure-numpy surface (no FEM import required):
     IsotropicMaterial, OrthotropicMaterial, Material
-    RegionMat, SectionInput, SectionResult
-    rotate_stiffness_6x6
+    RegionMat, SectionInput, SectionResult   (ply frames are vectors: RegionMat.frame, SectionInput.per_cell_frame)
     materials_from_b3_mat
     write_quad_xdmf
 
@@ -23,10 +22,10 @@ Backend-dependent surface (import on use; only the chosen backend's deps are req
 """
 
 from .adapters import (
-    anba_to_secfem_angles,
+    anba_angles,
+    anba_frame,
     anba_to_secfem_input,
-    secfem_from_gxbeam_theta,
-    secfem_to_anba_angles,
+    gxbeam_frame,
     secfem_to_anba_input,
 )
 from .config import RegionMat, SectionInput, materials_from_b3_mat
@@ -34,7 +33,6 @@ from .materials import IsotropicMaterial, Material, OrthotropicMaterial
 from .post import from_gxbeam_order, to_anba_order, to_gxbeam_order
 from .recovery import StrainField, UnitLoadStrainField, assemble_resultants_from_sigma
 from .result import SectionResult
-from .rotation3d import SEC_1, SEC_2, SEC_3, material_axes, rotate_stiffness_6x6
 
 
 def solve(inp, backend: str):
@@ -92,21 +90,27 @@ def _solve_cpp(inp):
     pts = m.points[:, :2]
     if inp.degree != 2:
         raise ValueError("backend='cpp' implements degree=2 (Q2) only")
-    if inp.per_cell_material is not None:  # one region per cell
-        from b3_core.ply_frame import PlyFrameError
+    # secfempp spec v3: canonical matdb (one entry per distinct card) + per-region frame vectors (columns e1, e2, e3)
+    from b3_mat import matdb_json as mj
 
+    mats: dict[str, dict] = {}
+    names: dict[str, str] = {}
+
+    def _card(mt) -> str:
+        key = repr((mt.rho, sorted(mt.stiffness().items())))
+        if key not in names:
+            name = f"{mt.name or 'm'}_{len(mats) + 1}"
+            mats[name] = {"id": len(mats) + 1, "rho": float(mt.rho), "stiffness": mt.stiffness()}
+            names[key] = name
+        return names[key]
+
+    def _region(mt, frame) -> dict:
+        f = np.asarray(frame, float)
+        return {"material": _card(mt), "e1": f[:, 0].tolist(), "e2": f[:, 1].tolist(), "e3": f[:, 2].tolist()}
+
+    if inp.per_cell_material is not None:  # one region per cell
         n = len(inp.per_cell_material)
-        if inp.per_cell_beta_deg is None or inp.per_cell_alpha_deg is None:
-            raise PlyFrameError("b3_secfem._solve_cpp: per-cell placement (per_cell_beta_deg, per_cell_alpha_deg) is "
-                                f"required with per_cell_material ({n} cells); no zero default")
-        beta, alpha = np.asarray(inp.per_cell_beta_deg, float), np.asarray(inp.per_cell_alpha_deg, float)
-        bad = ~(np.isfinite(beta) & np.isfinite(alpha))
-        if bad.any():
-            raise PlyFrameError(f"b3_secfem._solve_cpp: {int(bad.sum())} cells (first: {np.flatnonzero(bad)[:20].tolist()}) "
-                                "have non-finite beta/alpha")
-        regions = {str(k + 1): dict(material={**mt.model_dump(), "name": mt.name or "m"}, name=mt.name or "m",
-                                    beta_deg=float(beta[k]), alpha_deg=float(alpha[k]))
-                   for k, mt in enumerate(inp.per_cell_material)}
+        regions = {str(k + 1): _region(mt, inp.per_cell_frame[k]) for k, mt in enumerate(inp.per_cell_material)}
         tags = np.arange(1, n + 1, dtype=np.int32)
     else:
         tags = None
@@ -116,10 +120,8 @@ def _solve_cpp(inp):
         if tags is None:
             raise ValueError(f"backend='cpp': {inp.mesh_path} has no cell tag array for the region materials "
                              "(no single-region default)")
-        regions = {str(t): dict(material={**r.material.model_dump(), "name": r.material.name or "m"},
-                                name=r.material.name or "m", beta_deg=r.beta_deg, alpha_deg=r.alpha_deg)
-                   for t, r in inp.region_materials.items()}
-    r = sf.solve_arrays(pts, quads, tags, regions)
+        regions = {str(t): _region(r.material, r.frame) for t, r in inp.region_materials.items()}
+    r = sf.solve_arrays(pts, quads, tags, mj.document(mats), regions)
     ul = UnitLoadStrainField(epsilon=r["epsilon"], sigma=r["sigma"], cell_areas=r["cell_areas"],
                              epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"],
                              epsilon_xy=r["epsilon_xy"], sigma_xy=r["sigma_xy"])
@@ -219,7 +221,8 @@ def warm_up(**kwargs):
 
 
 __all__ = [
-    "anba_to_secfem_angles",
+    "anba_angles",
+    "anba_frame",
     "anba_to_secfem_input",
     "assemble_resultants_from_sigma",
     "from_gxbeam_order",
@@ -239,14 +242,8 @@ __all__ = [
     "read_xdmf",
     "recover_strains",
     "recover_unit_load_strains",
-    "SEC_1",
-    "SEC_2",
-    "SEC_3",
-    "material_axes",
-    "secfem_from_gxbeam_theta",
-    "secfem_to_anba_angles",
+    "gxbeam_frame",
     "secfem_to_anba_input",
-    "rotate_stiffness_6x6",
     "solve",
     "solver_cell_tags",
     "StrainField",

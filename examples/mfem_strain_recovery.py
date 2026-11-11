@@ -25,6 +25,7 @@ from pathlib import Path
 import meshio
 import numpy as np
 
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (
     OrthotropicMaterial,
     SectionInput,
@@ -80,8 +81,7 @@ def main() -> None:
         mesh_path=mesh_path,
         degree=2,
         per_cell_material=[lib[i] for i in mats],
-        per_cell_beta_deg=np.zeros(len(mats)),
-        per_cell_alpha_deg=np.zeros(len(mats)),
+        per_cell_frame=np.stack([anba_frame(a, b) for a, b in np.broadcast(np.zeros(len(mats)), np.zeros(len(mats)))]),
         backend="mfem",
     )
     res = solve(inp, backend=inp.backend)

@@ -6,6 +6,7 @@ import pyvista as pv
 pytest.importorskip("secfempp")
 
 from b3_secfem import SectionInput, solve
+from b3_secfem.adapters import anba_frame
 from b3_secfem.materials import IsotropicMaterial, OrthotropicMaterial
 
 CARBON = OrthotropicMaterial(E1=139e9, E2=9.8e9, E3=9.8e9, G12=4.3e9, G13=4.3e9, G23=3.5e9,
@@ -50,7 +51,7 @@ def run(path, cells, seed=3):
     beta, alpha = rng.uniform(-90, 90, n_src), rng.uniform(-90, 90, n_src)
     src = [c[-1] for c in cells]  # a split quad's two triangles carry its material / frame
     inp = SectionInput(mesh_path=path, degree=2, per_cell_material=[mat[s] for s in src],
-                       per_cell_beta_deg=beta[src], per_cell_alpha_deg=alpha[src])
+                       per_cell_frame=np.stack([anba_frame(alpha[s], beta[s]) for s in src]))
     return solve(inp, backend="cpp")
 
 

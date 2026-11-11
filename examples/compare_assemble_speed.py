@@ -38,7 +38,7 @@ def main() -> None:
             make_rectangle_xdmf(p, nx=6, ny=4)
             inp = SectionInput(
                 mesh_path=p,
-                region_materials={1: RegionMat(material=mat)},
+                region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                 degree=2,
                 backend="mfem",
             )
@@ -61,7 +61,7 @@ def main() -> None:
             make_rectangle_xdmf(mesh_path, nx=nx, ny=ny)
             base = dict(
                 mesh_path=mesh_path,
-                region_materials={1: RegionMat(material=mat)},
+                region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                 degree=2,
             )
 

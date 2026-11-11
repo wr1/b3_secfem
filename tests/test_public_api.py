@@ -100,8 +100,9 @@ def test_cli_parses_backend(monkeypatch, tmp_path: Path):
         "region_materials": {
             "1": {
                 "material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},
-                "beta_deg": 0.0,
-                "alpha_deg": 0.0,
+                "e1": [1, 0, 0],
+                "e2": [0, 1, 0],
+                "e3": [0, 0, 1],
             }
         },
     }

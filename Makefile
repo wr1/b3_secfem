@@ -21,7 +21,7 @@ MAMBA_RUN ?= micromamba run -n $(MAMBA_ENV)
 
 .PHONY: help install test test-pure smoke lint format pre-commit check clean install-venv docs-figures docs
 
-PURE_TESTS := tests/test_materials.py tests/test_rotation3d.py tests/test_adapters.py \
+PURE_TESTS := tests/test_materials.py tests/test_adapters.py \
 	tests/test_config.py tests/test_public_api.py tests/test_cli.py tests/test_common.py
 
 help:
@@ -37,7 +37,7 @@ help:
 	@echo "  make check        - lint + full test suite + unit-load recovery smoke test"
 	@echo "  make clean        - remove caches and the legacy uv venv"
 	@echo "  make install-venv - legacy: build a uv venv with --system-site-packages (fragile, see header)"
-	@echo "  make docs-figures - regenerate public/figures from rotation3d"
+	@echo "  make docs-figures - regenerate public/figures (docs/scripts/gen_frames.py)"
 	@echo "  make docs         - serve DocKB (dockb, PORT=3777)"
 
 docs-figures:

@@ -46,7 +46,7 @@ def test_iso_rectangle_axial_stiffness(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 16)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     EA = iso_steel.E * a * b
@@ -59,7 +59,7 @@ def test_iso_rectangle_bending_stiffness(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 24)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     Ixx = a * b**3 / 12.0
@@ -74,7 +74,7 @@ def test_iso_rectangle_torsion_stiffness(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 32)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
@@ -89,7 +89,7 @@ def test_iso_rectangle_mass(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 16)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     m = iso_steel.rho * a * b
@@ -108,7 +108,7 @@ def test_iso_rectangle_transverse_shear(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 24)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
@@ -124,7 +124,7 @@ def test_iso_rectangle_K_section_xy(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 16)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     G = iso_steel.E / (2 * (1 + iso_steel.nu))
@@ -137,7 +137,7 @@ def test_iso_rectangle_centres_at_origin(tmp_path, iso_steel):
     path, _ = _make_rectangle_xdmf(tmp_path, a, b, 16)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso_steel)},
+        region_materials={1: RegionMat(material=iso_steel, frame=np.eye(3))},
     )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-12)

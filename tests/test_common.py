@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from b3_secfem.adapters import anba_frame
 import numpy as np
 import pytest
 
@@ -22,8 +23,7 @@ def test_per_cell_material_path():
     inp = SectionInput(
         mesh_path="x.xdmf",
         per_cell_material=mats,
-        per_cell_beta_deg=np.array([0.0, 15.0]),
-        per_cell_alpha_deg=np.zeros(n),
+        per_cell_frame=np.stack([anba_frame(0.0, 0.0), anba_frame(0.0, 15.0)]),
     )
     C, Cmat, Clocal, rho = per_cell_arrays(inp, n, None)
     assert C.shape == Cmat.shape == Clocal.shape == (2, 6, 6)
@@ -37,8 +37,8 @@ def test_region_materials_with_tags():
     inp = SectionInput(
         mesh_path="x.xdmf",
         region_materials={
-            1: RegionMat(material=soft, beta_deg=0.0),
-            2: RegionMat(material=hard, beta_deg=45.0, alpha_deg=0.0),
+            1: RegionMat(material=soft, frame=anba_frame(0.0, 0.0)),
+            2: RegionMat(material=hard, frame=anba_frame(0.0, 45.0)),
         },
     )
     tags = SimpleNamespace(indices=np.array([0, 1, 2]), values=np.array([1, 2, 1]))
@@ -51,7 +51,7 @@ def test_region_materials_with_tags():
 def test_region_single_material_no_tags():
     inp = SectionInput(
         mesh_path="x.xdmf",
-        region_materials={7: RegionMat(material=_iso())},
+        region_materials={7: RegionMat(material=_iso(), frame=np.eye(3))},
     )
     C, _Cmat, _Clocal, rho = per_cell_arrays(inp, 4, None)
     assert C.shape == (4, 6, 6)
@@ -63,8 +63,8 @@ def test_region_multi_without_tags_errors():
     inp = SectionInput(
         mesh_path="x.xdmf",
         region_materials={
-            1: RegionMat(material=_iso()),
-            2: RegionMat(material=_iso(E=100e9)),
+            1: RegionMat(material=_iso(), frame=np.eye(3)),
+            2: RegionMat(material=_iso(E=100e9), frame=np.eye(3)),
         },
     )
     with pytest.raises(ValueError, match="no cell tags"):
@@ -74,7 +74,7 @@ def test_region_multi_without_tags_errors():
 def test_unknown_region_tag_errors():
     inp = SectionInput(
         mesh_path="x.xdmf",
-        region_materials={1: RegionMat(material=_iso())},
+        region_materials={1: RegionMat(material=_iso(), frame=np.eye(3))},
     )
     tags = SimpleNamespace(indices=np.array([0]), values=np.array([99]))
     with pytest.raises(KeyError, match="99"):
@@ -97,8 +97,8 @@ def test_orthotropic_region_rotates():
     inp = SectionInput(
         mesh_path="x.xdmf",
         region_materials={
-            1: RegionMat(material=mat, beta_deg=0.0, alpha_deg=0.0),
-            2: RegionMat(material=mat, beta_deg=0.0, alpha_deg=90.0),
+            1: RegionMat(material=mat, frame=anba_frame(0.0, 0.0)),
+            2: RegionMat(material=mat, frame=anba_frame(90.0, 0.0)),
         },
     )
     tags = SimpleNamespace(indices=np.array([0, 1]), values=np.array([1, 2]))

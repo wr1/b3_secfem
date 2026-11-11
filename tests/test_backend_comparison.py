@@ -129,7 +129,7 @@ def test_mfem_rectangle_matches_closed_form():
         inp = SectionInput(
             mesh_path=p,
             region_materials={
-                1: RegionMat(material=IsotropicMaterial(E=E, nu=nu, rho=rho))
+                1: RegionMat(material=IsotropicMaterial(E=E, nu=nu, rho=rho), frame=np.eye(3))
             },
             degree=2,
             

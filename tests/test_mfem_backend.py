@@ -45,7 +45,7 @@ def test_sectioninput_accepts_valid_backends():
     for b in ("fenicsx", "mfem"):
         inp = SectionInput(
             mesh_path="dummy.vtu",
-            region_materials={1: RegionMat(material=mat)},
+            region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
             backend=b,
         )
         assert inp.backend == b
@@ -58,7 +58,7 @@ def test_sectioninput_rejects_invalid_backend():
     with pytest.raises(ValidationError):
         SectionInput(
             mesh_path="dummy.vtu",
-            region_materials={1: RegionMat(material=mat)},
+            region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
             backend="nonexistent-backend-xyz",
         )
 
@@ -93,7 +93,7 @@ def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
     mat = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     inp = SectionInput(
         mesh_path=p,
-        region_materials={1: RegionMat(material=mat)},
+        region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     )
 
     with pytest.raises(TypeError):
@@ -144,7 +144,7 @@ def test_mfem_backend_full_solve_runs(tmp_path):
     mat = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     inp = SectionInput(
         mesh_path=p,
-        region_materials={1: RegionMat(material=mat)},
+        region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     )
     res = solve(inp, backend="mfem")
     assert res.backend == "mfem"

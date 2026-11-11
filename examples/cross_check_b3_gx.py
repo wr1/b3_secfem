@@ -36,6 +36,7 @@ import dolfinx  # noqa: F401, E402
 
 import numpy as np
 
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (
     IsotropicMaterial,
     OrthotropicMaterial,
@@ -308,7 +309,7 @@ def run_case(case: Case, out_dir: Path, with_anba: bool = False) -> dict:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[case.material] * info["n_cells"],
-        per_cell_alpha_deg=np.degrees(info["theta"]),
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.degrees(info["theta"]))]),
     )
     res = solve(inp, backend=inp.backend)
     K_us = to_gxbeam_order(res.K)

@@ -1,4 +1,5 @@
 """backend='cpp' (secfempp pybind module) vs fenicsx on off-axis / coupled / per-cell sections."""
+from b3_secfem.adapters import anba_frame
 import numpy as np
 import pytest
 
@@ -35,7 +36,7 @@ def _box(path, nx=16, ny=3):
 @pytest.mark.parametrize("angles", [(7.3, -82.0, 33.0), (45.0, 45.0, 45.0)])
 def test_region_mode_matches_fenicsx(tmp_path, angles):
     n = _box(tmp_path / "s.xdmf")
-    regs = {k + 1: RegionMat(material=CARBON if k != 1 else FOAM, beta_deg=17.0 * k, alpha_deg=a)
+    regs = {k + 1: RegionMat(material=CARBON if k != 1 else FOAM, frame=anba_frame(a, 17.0 * k))
             for k, a in enumerate(angles)}
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", region_materials=regs, linear_solver="lu")
     ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="cpp")
@@ -56,8 +57,9 @@ def test_per_cell_mode_matches_fenicsx(tmp_path):
     n = _box(tmp_path / "s.xdmf")
     rng = np.random.default_rng(3)
     mats = [CARBON if rng.random() < 0.7 else FOAM for _ in range(n)]
-    kw = dict(per_cell_material=mats, per_cell_beta_deg=rng.uniform(-90, 90, n),
-              per_cell_alpha_deg=rng.uniform(-90, 90, n), linear_solver="lu")
+    beta, alpha = rng.uniform(-90, 90, n), rng.uniform(-90, 90, n)
+    kw = dict(per_cell_material=mats, per_cell_frame=np.stack([anba_frame(a, b) for b, a in zip(beta, alpha)]),
+              linear_solver="lu")
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", **kw)
     ref, cpp = solve(inp, backend="fenicsx"), solve(inp, backend="cpp")
     assert np.abs(cpp.K - ref.K).max() / np.abs(ref.K).max() < 1e-8
@@ -66,7 +68,7 @@ def test_per_cell_mode_matches_fenicsx(tmp_path):
 def test_environment_is_ignored(tmp_path, monkeypatch):
     """F27: B3_BACKEND is not read; the backend is a required argument."""
     _box(tmp_path / "s.xdmf")
-    inp = SectionInput(mesh_path=tmp_path / "s.xdmf", region_materials={k: RegionMat(material=CARBON) for k in (1, 2, 3)})
+    inp = SectionInput(mesh_path=tmp_path / "s.xdmf", region_materials={k: RegionMat(material=CARBON, frame=np.eye(3)) for k in (1, 2, 3)})
     monkeypatch.setenv("B3_BACKEND", "cpp")
     with pytest.raises(TypeError):
         solve(inp)
@@ -78,19 +80,19 @@ def test_environment_is_ignored(tmp_path, monkeypatch):
 def test_extension_shear_coupling_closed_form(tmp_path, backend, angles):
     """C9: homogeneous section of one rotated orthotropic material. Uniform axial stress is the exact Saint-Venant
     extension solution, so the beam compliance column of the axial force is the material compliance: S_zz A = s33,
-    S_xz A = s13, S_yz A = s23 (engineering shear). Before the fix fenicsx missed s13/s23 for beta, alpha != 0."""
-    from b3_secfem.rotation3d import rotate_stiffness_6x6
+    S_xz A = s13, S_yz A = s23 (engineering shear). Before the fix fenicsx missed s13/s23 for an off-axis frame."""
     import meshio
+    from b3_mat.matdb_json import rotate
 
     _box(tmp_path / "s.xdmf")
     b, a = angles
     inp = SectionInput(mesh_path=tmp_path / "s.xdmf", linear_solver="lu",
-                       region_materials={k: RegionMat(material=CARBON, beta_deg=b, alpha_deg=a) for k in (1, 2, 3)})
+                       region_materials={k: RegionMat(material=CARBON, frame=anba_frame(a, b)) for k in (1, 2, 3)})
     S = np.linalg.inv(solve(inp, backend=backend).K)
     m = meshio.read(str(tmp_path / "s.xdmf"))
     P, Q = m.points[:, :2], m.cells_dict["quad"]
     A = sum(0.5 * np.sum(P[q, 0] * np.roll(P[q, 1], -1) - np.roll(P[q, 0], -1) * P[q, 1]) for q in Q)
-    s = np.linalg.inv(rotate_stiffness_6x6(CARBON.C_local(), b, a))
+    s = np.linalg.inv(rotate(CARBON.C_local(), anba_frame(a, b)))
     assert np.isclose(S[2, 2] * A, s[2, 2], rtol=1e-9)
     assert np.isclose(S[0, 2] * A, s[4, 2], rtol=1e-8, atol=1e-9 * s[2, 2])
     assert np.isclose(S[1, 2] * A, s[3, 2], rtol=1e-8, atol=1e-9 * s[2, 2])

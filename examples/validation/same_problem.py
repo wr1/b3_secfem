@@ -64,7 +64,7 @@ def _row(mat) -> np.ndarray:
     )
 
 
-def _solve_secfem(coords, quads, mat, beta, alpha, work: Path, tag: str) -> np.ndarray:
+def _solve_secfem(coords, quads, mat, frame, work: Path, tag: str) -> np.ndarray:
     n = quads.shape[0]
     vtu = work / f"{tag}.vtu"
     write_gx_vtu(vtu, coords, quads, np.tile(_row(mat), (n, 1)), np.zeros(n))
@@ -72,8 +72,7 @@ def _solve_secfem(coords, quads, mat, beta, alpha, work: Path, tag: str) -> np.n
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[mat] * info["n_cells"],
-        per_cell_beta_deg=np.full(info["n_cells"], beta),
-        per_cell_alpha_deg=np.full(info["n_cells"], alpha),
+        per_cell_frame=np.tile(frame, (info["n_cells"], 1, 1)),
         backend="fenicsx",
         linear_solver="lu",
         degree=2,
@@ -177,8 +176,7 @@ def main() -> int:
             coords,
             quads,
             place.material,
-            place.beta_deg,
-            place.alpha_deg,
+            place.frame,
             work,
             f"f{fiber:g}_p{plane:g}",
         )
@@ -209,8 +207,7 @@ def main() -> int:
             {
                 "fiber": fiber,
                 "plane": plane,
-                "beta": place.beta_deg,
-                "alpha": place.alpha_deg,
+                "frame": np.asarray(place.frame).tolist(),
                 "card_unchanged": place.material.E2 == ASYM.E2,
                 "K_secfem": K_s.tolist(),
                 "K_anba": K_a.tolist(),

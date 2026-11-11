@@ -29,6 +29,7 @@ from cross_check_b3_gx import (  # noqa: E402
     _gxbeam_section_from_arrays,
     ortho_row,
 )
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     OrthotropicMaterial,
     SectionInput,
@@ -96,8 +97,7 @@ def main() -> int:
         inp = SectionInput(
             mesh_path=vtu,
             per_cell_material=[UD_CARBON] * info["n_cells"],
-            per_cell_beta_deg=np.zeros(info["n_cells"]),
-            per_cell_alpha_deg=np.full(info["n_cells"], ang_deg),
+            per_cell_frame=np.stack([anba_frame(a, b) for a, b in np.broadcast(np.full(info["n_cells"], ang_deg), np.zeros(info["n_cells"]))]),
         )
         res = solve(inp, backend=inp.backend)
         K = to_gxbeam_order(res.K)
@@ -116,8 +116,7 @@ def main() -> int:
         inp = SectionInput(
             mesh_path=vtu,
             per_cell_material=[UD_CARBON] * info["n_cells"],
-            per_cell_beta_deg=np.full(info["n_cells"], ang_deg),
-            per_cell_alpha_deg=np.zeros(info["n_cells"]),
+            per_cell_frame=np.stack([anba_frame(a, b) for a, b in np.broadcast(np.zeros(info["n_cells"]), np.full(info["n_cells"], ang_deg))]),
         )
         res = solve(inp, backend=inp.backend)
         K = to_gxbeam_order(res.K)

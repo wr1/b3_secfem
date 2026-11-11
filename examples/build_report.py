@@ -60,7 +60,7 @@ def run_solid_rectangle() -> dict:
         cell_type=dmesh.CellType.quadrilateral,
     )
     write_xdmf(path, m)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
+    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     return {
         "label": "Solid rectangle",
@@ -80,7 +80,7 @@ def run_hollow_cylinder() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     R, t = 0.05, 0.005
     path, info = hollow_cylinder(OUT, R, t, n_circ=64, n_rad=4)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
+    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     return {
@@ -101,7 +101,7 @@ def run_solid_ellipse() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b = 0.06, 0.04
     path, info = solid_ellipse(OUT, a, b, n_circ=96, n_rad=12)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
+    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     return {
@@ -123,7 +123,7 @@ def run_hollow_ellipse() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b, t = 0.06, 0.04, 0.005
     path, info = hollow_ellipse(OUT, a, b, t, n_circ=64, n_rad=4)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
+    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     return {
         "label": "Hollow elliptical tube",
@@ -143,7 +143,7 @@ def run_i_beam() -> dict:
     b, h = 0.10, 0.20
     t_f, t_w = 0.012, 0.008
     path, info = i_beam(OUT, b, h, t_w, t_f)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso)})
+    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
     A_web = (h - 2 * t_f) * t_w

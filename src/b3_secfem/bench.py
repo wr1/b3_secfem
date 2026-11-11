@@ -85,7 +85,7 @@ if backend == "fenicsx":
 else:
     from b3_secfem.config import SectionInput, RegionMat
     inp = SectionInput(mesh_path=mesh_path,
-                       region_materials={1: RegionMat(material=mat)}, degree=2)
+                       region_materials={1: RegionMat(material=mat, frame=np.eye(3))}, degree=2)
     native, _tags, n_cells = be._load_mfem_mesh(inp)
 
 C = np.tile(C_local, (n_cells, 1, 1))
@@ -154,7 +154,7 @@ else:
     mat = OrthotropicMaterial(**{k: v for k, v in spec.items() if k != "kind"})
 
 inp = SectionInput(mesh_path=mesh_path,
-                   region_materials={1: RegionMat(material=mat)},
+                   region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                    degree=2, backend=backend)
 
 t0 = time.perf_counter()
@@ -250,7 +250,7 @@ else:
     mat = OrthotropicMaterial(**{k: v for k, v in spec.items() if k != "kind"})
 
 inp = SectionInput(mesh_path=mesh_path,
-                   region_materials={1: RegionMat(material=mat)},
+                   region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                    degree=2, backend=backend)
 
 res = solve(inp, backend=inp.backend)
@@ -506,7 +506,7 @@ t_import1 = time.perf_counter()
 mat = IsotropicMaterial(E=100e9, nu=0.3, rho=2000.0)
 kwargs = dict(
     mesh_path=mesh_path,
-    region_materials={1: RegionMat(material=mat)},
+    region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     degree=2,
     backend=backend,
 )

@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 
-from ..rotation3d import bond_T, rotate_stiffness_6x6
 
 STAGE1_MODES = (2, 3, 4, 5)  # Fz, Mx, My, Mz
 STAGE2_MODES = (0, 1)  # Vx, Vy
@@ -21,17 +20,17 @@ def get_backend_name_from_inp(inp: Any) -> str:
     return getattr(inp, "backend", "fenicsx")
 
 
-def _stiffness_triplet(
-    mat: Any, beta_deg: float, alpha_deg: float
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(C_global, C_mat, C_local) for one ply orientation.
+def _stiffness_triplet(mat: Any, frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(C_global, C_mat, C_local) for one ply frame (columns e1, e2, e3; b3_mat bond / rotate).
 
     ``C_global = T C_local T.T`` maps global strain to global stress.
     ``C_mat = C_local @ T.T`` maps global strain to material-frame stress.
     """
+    from b3_mat.matdb_json import bond
+
     C_local = mat.C_local()
-    T = bond_T(beta_deg, alpha_deg)
-    return rotate_stiffness_6x6(C_local, beta_deg, alpha_deg), C_local @ T.T, C_local
+    T = bond(frame)
+    return T @ C_local @ T.T, C_local @ T.T, C_local
 
 
 def per_cell_arrays(
@@ -52,18 +51,8 @@ def per_cell_arrays(
     rho = np.zeros(n_cells)
 
     if inp.per_cell_material is not None:
-        beta = (
-            inp.per_cell_beta_deg
-            if inp.per_cell_beta_deg is not None
-            else np.zeros(n_cells)
-        )
-        alpha = (
-            inp.per_cell_alpha_deg
-            if inp.per_cell_alpha_deg is not None
-            else np.zeros(n_cells)
-        )
         for k, mat in enumerate(inp.per_cell_material):
-            C[k], Cmat[k], Clocal[k] = _stiffness_triplet(mat, beta[k], alpha[k])
+            C[k], Cmat[k], Clocal[k] = _stiffness_triplet(mat, inp.per_cell_frame[k])
             rho[k] = mat.rho
         return C, Cmat, Clocal, rho
 
@@ -87,7 +76,7 @@ def per_cell_arrays(
         mask = tags_per_cell == int(tag)
         if not mask.any():
             continue
-        C_rot, C_mat, C_loc = _stiffness_triplet(rm.material, rm.beta_deg, rm.alpha_deg)
+        C_rot, C_mat, C_loc = _stiffness_triplet(rm.material, rm.frame)
         C[mask] = C_rot
         Cmat[mask] = C_mat
         Clocal[mask] = C_loc

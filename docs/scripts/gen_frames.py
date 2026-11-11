@@ -1,6 +1,6 @@
 """Convention figures for the fumano site.
 
-Every placed arrow is ``material_axes(β, α)``. Run::
+Every placed arrow is a column of ``anba_frame(α, β)`` (the ANBA boundary map). Run::
 
     micromamba run -n b3secfem python docs/scripts/gen_frames.py
 """
@@ -14,7 +14,13 @@ import numpy as np
 from matplotlib.patches import Circle, FancyBboxPatch
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from b3_secfem.rotation3d import _Ry, _Rz, material_axes
+from b3_secfem.adapters import anba_frame
+
+
+def material_axes(beta: float, alpha: float) -> dict[str, np.ndarray]:
+    """Columns of the ply frame ``anba_frame(fiber=α, plane=β)``."""
+    R = anba_frame(alpha, beta)
+    return {"mat_1": R[:, 0], "mat_2": R[:, 1], "mat_3": R[:, 2]}
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public" / "figures"
@@ -309,7 +315,7 @@ def fig_beta_alpha45() -> Path:
 
 
 def _swapped_axes(beta: float, alpha: float) -> dict[str, np.ndarray]:
-    R = _Ry(alpha) @ _Rz(beta)
+    R = anba_frame(-alpha, -beta).T  # = Ry(α) Rz(β), the wrong composition order
     return {
         "mat_1": R @ np.array([1.0, 0.0, 0.0]),
         "mat_2": R @ np.array([0.0, 1.0, 0.0]),

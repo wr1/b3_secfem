@@ -40,7 +40,7 @@ def main() -> None:
 
         inp = SectionInput(
             mesh_path=path,
-            region_materials={1: RegionMat(material=iso)},
+            region_materials={1: RegionMat(material=iso, frame=np.eye(3))},
         )
         res = solve(inp, backend=inp.backend)
 

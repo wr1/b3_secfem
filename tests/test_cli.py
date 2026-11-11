@@ -33,7 +33,7 @@ def _write_spec(tmp_path: Path) -> Path:
         "mesh_path": "x.xdmf",
         "region_materials": {
             "1": {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},
-                  "beta_deg": 0.0, "alpha_deg": 0.0}
+                  "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]}
         },
     }
     p = tmp_path / "spec.json"
@@ -98,12 +98,12 @@ def test_result_to_json_numeric_only():
     }
 
 
-def test_spec_without_placement_angles_raises():
+def test_spec_without_frame_vectors_raises():
     from b3_secfem.cli import _build_input
 
-    reg = {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000}, "beta_deg": 0.0}
-    with pytest.raises(ValueError, match="alpha_deg"):
+    reg = {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000}, "e1": [1, 0, 0], "e2": [0, 1, 0]}
+    with pytest.raises(ValueError, match="e3"):
         _build_input({"mesh_path": "x.xdmf", "region_materials": {"1": reg}})
-    reg = {"material": {"E": 1e9, "nu": 0.3, "rho": 1000}, "beta_deg": 0.0, "alpha_deg": 0.0}
+    reg = {"material": {"E": 1e9, "nu": 0.3, "rho": 1000}, "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]}
     with pytest.raises(ValueError, match="material type"):
         _build_input({"mesh_path": "x.xdmf", "region_materials": {"1": reg}})

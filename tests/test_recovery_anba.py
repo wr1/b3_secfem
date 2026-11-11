@@ -82,7 +82,7 @@ def _rel(a: float, b: float, floor: float) -> float:
     return abs(a - b) / max(abs(a), abs(b), floor)
 
 
-def _solve_secfem_fields(coords, quads, mat, beta, alpha, work: Path, tag: str):
+def _solve_secfem_fields(coords, quads, mat, frame, work: Path, tag: str):
     n = quads.shape[0]
     vtu = work / f"{tag}.vtu"
     write_gx_vtu(vtu, coords, quads, np.tile(_mat_row(mat), (n, 1)), np.zeros(n))
@@ -90,8 +90,7 @@ def _solve_secfem_fields(coords, quads, mat, beta, alpha, work: Path, tag: str):
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[mat] * info["n_cells"],
-        per_cell_beta_deg=np.full(info["n_cells"], beta),
-        per_cell_alpha_deg=np.full(info["n_cells"], alpha),
+        per_cell_frame=np.tile(frame, (info["n_cells"], 1, 1)),
         backend="fenicsx",
         linear_solver="lu",
         degree=2,
@@ -151,7 +150,7 @@ def test_iso_and_asym_unit_sigma_zz_matches_anba(tmp_path, fiber, plane, mat, ta
     coords, quads, _area = rectangle(0.04, 0.01, 8, 4)
     place = anba_to_secfem_input(mat, fiber, plane)
     ul = _solve_secfem_fields(
-        coords, quads, place.material, place.beta_deg, place.alpha_deg, tmp_path, tag
+        coords, quads, place.material, place.frame, tmp_path, tag
     )
     anba = _solve_anba_fields(coords, quads, mat, fiber, plane)
     rec = _compare_sigma_zz(ul, anba)
@@ -164,7 +163,7 @@ def test_iso_and_asym_unit_sigma_zz_matches_anba(tmp_path, fiber, plane, mat, ta
 
 def test_iso_unit_eps_zz_and_shear_moments_match_anba(tmp_path):
     coords, quads, _area = rectangle(0.04, 0.01, 8, 4)
-    ul = _solve_secfem_fields(coords, quads, STEEL, 0.0, 0.0, tmp_path, "iso_eps")
+    ul = _solve_secfem_fields(coords, quads, STEEL, np.eye(3), tmp_path, "iso_eps")
     anba = _solve_anba_fields(coords, quads, STEEL, 0.0, 0.0)
     assert list(anba["anba_order"]) == _SECFEM_ORDER
     s_area, a_area = ul.cell_areas, anba["tri_area"]

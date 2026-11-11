@@ -27,12 +27,15 @@ def _load(name):
 
 
 def _solve(d, tmp_path, scale=1.0):
-    regs = {int(k): RegionMat(material=OrthotropicMaterial(**r["material"]), beta_deg=r["beta_deg"],
-                              alpha_deg=r["alpha_deg"]) for k, r in d["regions"].items()}
+    assert d["spec"] == "secfempp/3"
+    cards = d["matdb"]["materials"]
+    regs = {int(k): RegionMat(material=OrthotropicMaterial(**{q: v for q, v in cards[r["material"]]["stiffness"].items() if q != "type"},
+                                                           rho=cards[r["material"]]["rho"]),
+                              frame=np.column_stack([r["e1"], r["e2"], r["e3"]])) for k, r in d["regions"].items()}
     p = tmp_path / f"s{scale}.xdmf"
     write_quad_xdmf(str(p), np.asarray(d["points"]) * scale, np.asarray(d["quads"]),
                     cell_tags=np.asarray(d["tags"], np.int32))
-    return np.asarray(solve(SectionInput(mesh_path=p, region_materials=regs, linear_solver="lu")).K)
+    return np.asarray(solve(SectionInput(mesh_path=p, region_materials=regs, linear_solver="lu"), backend="fenicsx").K)
 
 
 @pytest.mark.parametrize("name", CASES)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from b3_secfem.adapters import anba_frame
 import numpy as np
 import pytest
 
@@ -16,23 +17,23 @@ def _iso():
 def test_region_materials_path():
     inp = SectionInput(
         mesh_path="x.xdmf",
-        region_materials={1: RegionMat(material=_iso(), beta_deg=15.0)},
+        region_materials={1: RegionMat(material=_iso(), frame=anba_frame(0.0, 15.0))},
     )
-    assert inp.region_materials[1].beta_deg == 15.0
+    assert np.allclose(inp.region_materials[1].frame, anba_frame(0.0, 15.0))
     assert inp.linear_solver == "auto"
 
 
 def test_linear_solver_option():
     inp = SectionInput(
         mesh_path="x.xdmf",
-        region_materials={1: RegionMat(material=_iso())},
+        region_materials={1: RegionMat(material=_iso(), frame=np.eye(3))},
         linear_solver="lu",
     )
     assert inp.linear_solver == "lu"
     with pytest.raises(ValueError):  # pydantic ValidationError
         SectionInput(
             mesh_path="x.xdmf",
-            region_materials={1: RegionMat(material=_iso())},
+            region_materials={1: RegionMat(material=_iso(), frame=np.eye(3))},
             linear_solver="not-a-solver",
         )
 
@@ -42,8 +43,7 @@ def test_per_cell_path():
     inp = SectionInput(
         mesh_path="x.xdmf",
         per_cell_material=[_iso()] * n,
-        per_cell_beta_deg=np.zeros(n),
-        per_cell_alpha_deg=np.zeros(n),
+        per_cell_frame=np.tile(np.eye(3), (n, 1, 1)),
     )
     assert len(inp.per_cell_material) == n
 
@@ -54,9 +54,18 @@ def test_at_least_one_input_required():
 
 
 def test_per_cell_size_mismatch_rejected():
-    with pytest.raises(ValueError, match="does not match n_cells"):
+    with pytest.raises(ValueError, match="does not match"):
         SectionInput(
             mesh_path="x.xdmf",
             per_cell_material=[_iso()] * 3,
-            per_cell_beta_deg=np.zeros(5),
+            per_cell_frame=np.tile(np.eye(3), (5, 1, 1)),
         )
+
+
+def test_frames_are_required_and_checked():
+    with pytest.raises(ValueError, match="per_cell_frame"):
+        SectionInput(mesh_path="x.xdmf", per_cell_material=[_iso()] * 2)
+    with pytest.raises(ValueError):
+        RegionMat(material=_iso())
+    with pytest.raises(ValueError, match="right-handed"):
+        RegionMat(material=_iso(), frame=np.diag([1.0, 1.0, -1.0]))

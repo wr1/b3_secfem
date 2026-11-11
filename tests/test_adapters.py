@@ -1,8 +1,7 @@
 """Adapter contract — pure numpy, no FEniCSx.
 
-ANBA transformation_matrix(plane, fiber) with sn=−sin equals
-secfem _bond_T(Rz(plane) · Ry(fiber)). Drop-in is a rename:
-β = plane, α = fiber. The card is not rewritten.
+ANBA transformation_matrix(plane, fiber) with sn=−sin equals b3_mat's stress bond matrix of the ply frame
+``anba_frame(fiber, plane)``. The card is not rewritten.
 """
 
 from __future__ import annotations
@@ -11,16 +10,18 @@ import math
 
 import numpy as np
 
+import pytest
+from b3_mat.matdb_json import bond, rotate
+
 from b3_secfem.adapters import (
-    anba_to_secfem_angles,
+    anba_angles,
+    anba_frame,
     anba_to_secfem_input,
-    secfem_from_gxbeam_theta,
-    secfem_to_anba_angles,
+    gxbeam_frame,
     secfem_to_anba_input,
     swap23,
 )
 from b3_secfem.materials import OrthotropicMaterial
-from b3_secfem.rotation3d import _bond_T, _Ry, _Rz, rotate_stiffness_6x6
 
 
 def _anba_T(plane_deg: float, fiber_deg: float) -> np.ndarray:
@@ -81,51 +82,44 @@ def _asym() -> OrthotropicMaterial:
     )
 
 
-def test_anba_angles_identity():
-    beta, alpha = anba_to_secfem_angles(0.0, 0.0)
-    assert beta == 0.0 and alpha == 0.0
+def test_anba_frame_identity():
+    np.testing.assert_allclose(anba_frame(0.0, 0.0), np.eye(3), atol=1e-15)
 
 
-def test_anba_fiber90_is_secfem_alpha90():
-    beta, alpha = anba_to_secfem_angles(90.0, 0.0)
-    assert beta == 0.0 and alpha == 90.0
+def test_anba_fiber90_puts_the_fibre_on_minus_z():
+    np.testing.assert_allclose(anba_frame(90.0, 0.0)[:, 0], [0.0, 0.0, -1.0], atol=1e-15)
 
 
 def test_anba_angle_round_trip():
-    for fiber in (0.0, 30.0, 90.0):
-        for plane in (0.0, 30.0, -45.0):
-            beta, alpha = anba_to_secfem_angles(fiber, plane)
-            f2, p2 = secfem_to_anba_angles(beta, alpha)
-            np.testing.assert_allclose([f2, p2], [fiber, plane])
+    for fiber in (0.0, 30.0, 90.0, -61.0):
+        for plane in (0.0, 30.0, -45.0, 170.0):
+            np.testing.assert_allclose(anba_angles(anba_frame(fiber, plane)), [fiber, plane], atol=1e-12)
 
 
-def test_gxbeam_theta_is_alpha():
-    beta, alpha = secfem_from_gxbeam_theta(np.pi / 4)
-    assert beta == 0.0
-    np.testing.assert_allclose(alpha, 45.0)
+def test_anba_angles_rejects_frames_anba_cannot_reach():
+    with pytest.raises(ValueError, match="out-of-plane"):
+        anba_angles(np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]).T)  # e2 = +z
 
 
-def test_anba_T_equals_secfem_bond_T():
-    """First-principles map: ANBA T(plane, fiber) = bond_T(Rz(plane) Ry(fiber))."""
+def test_gxbeam_theta_is_the_fibre_tilt():
+    np.testing.assert_allclose(gxbeam_frame(np.pi / 4), anba_frame(45.0, 0.0), atol=1e-15)
+
+
+def test_anba_T_equals_the_frame_bond_matrix():
+    """First-principles map: ANBA T(plane, fiber) = bond(anba_frame(fiber, plane))."""
     for fiber in (0.0, 30.0, 45.0, 90.0):
         for plane in (0.0, 30.0, -45.0, 90.0):
-            beta, alpha = anba_to_secfem_angles(fiber, plane)
-            Ts = _bond_T(_Rz(beta) @ _Ry(alpha))
-            Ta = _anba_T(plane, fiber)
-            np.testing.assert_allclose(Ts, Ta, atol=1e-12)
+            np.testing.assert_allclose(bond(anba_frame(fiber, plane)), _anba_T(plane, fiber), atol=1e-12)
 
 
-def test_same_card_same_C_after_angle_map():
+def test_same_card_same_C_after_frame_map():
     """Drop-in does not rewrite the card. C̄ matches on the unmapped card."""
     mat = _asym()
     C = mat.C_local()
     for fiber in (0.0, 30.0, 90.0):
         for plane in (0.0, 30.0, -45.0):
-            beta, alpha = anba_to_secfem_angles(fiber, plane)
-            C_sec = rotate_stiffness_6x6(C, beta, alpha)
             T_anba = _anba_T(plane, fiber)
-            C_anba = T_anba @ C @ T_anba.T
-            np.testing.assert_allclose(C_sec, C_anba, rtol=1e-10, atol=1e-3)
+            np.testing.assert_allclose(rotate(C, anba_frame(fiber, plane)), T_anba @ C @ T_anba.T, rtol=1e-10, atol=1e-3)
 
 
 def test_anba_to_secfem_input_does_not_swap_card():
@@ -134,16 +128,14 @@ def test_anba_to_secfem_input_does_not_swap_card():
     assert placed.material.E1 == mat.E1
     assert placed.material.E2 == mat.E2
     assert placed.material.E3 == mat.E3
-    assert placed.beta_deg == 0.0
-    assert placed.alpha_deg == 90.0
+    np.testing.assert_allclose(placed.frame, anba_frame(90.0, 0.0))
 
 
 def test_secfem_to_anba_input_does_not_swap_card():
     mat = _asym()
-    placed = secfem_to_anba_input(mat, 0.0, 90.0)
+    placed = secfem_to_anba_input(mat, anba_frame(90.0, 0.0))
     assert placed.material.E2 == mat.E2
-    assert placed.fiber_deg == 90.0
-    assert placed.plane_deg == 0.0
+    np.testing.assert_allclose([placed.fiber_deg, placed.plane_deg], [90.0, 0.0], atol=1e-12)
 
 
 def test_swap23_is_involution():

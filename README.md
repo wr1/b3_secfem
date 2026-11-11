@@ -33,6 +33,7 @@ cross-validation of the formulation. See [Backends](#backends) below.
 ## Quickstart
 
 ```python
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (
     OrthotropicMaterial, RegionMat, SectionInput, SectionResult, solve,
     write_quad_xdmf,
@@ -49,7 +50,7 @@ mat = OrthotropicMaterial(
 
 inp = SectionInput(
     mesh_path="section.xdmf",
-    region_materials={1: RegionMat(material=mat, beta_deg=0.0, alpha_deg=90.0)},
+    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))  # fibre along −z},
 )
 res: SectionResult = solve(inp)
 print(res.K)             # 6x6 stiffness, [Fx,Fy,Fz,Mx,My,Mz]
@@ -67,11 +68,15 @@ Same zero as ANBA. Details: `docs/conventions/` (`dockb` → `/docs`).
 
 - Section: **`sec_1, sec_2, sec_3` ≡ `x, y, z`**. Geometry in `(x, y)`; `z` is the RH normal / beam axis.
 - Material card: **`mat_1` = fibre**, **`mat_2` = in-ply transverse**, **`mat_3` = ply normal**.
-- Placement `(beta_deg, alpha_deg)`, `R = Rz(β) · Ry(α)`:
-  - `(0, 0)` is the identity: `mat_1 → +x`, `mat_2 → +y`, `mat_3 → +z`.
-  - `α = 90` → fibre along `−z` (beam). `α = 0` → fibre in the section plane; `β` is its angle from `+x`.
+- Placement is a frame of three vectors `e1, e2, e3` (the columns of `RegionMat.frame` / `SectionInput.per_cell_frame`),
+  orthonormal and right-handed (checked by `b3_mat.matdb_json.frame_from_vectors`); never Euler angles.
+  - identity: `mat_1 → +x`, `mat_2 → +y`, `mat_3 → +z`. Spanwise UD has `e1 = ±z`.
+  - b3_2d feeds `b3_core.ply_frame.section_frame` of the contract (normal projected into the section plane, prismatic).
 - Force order: **`[Fx, Fy, Fz, Mx, My, Mz]`**.
-- SONATA / ANBA drop-in: same card, `anba_to_secfem_input(card, fiber, plane)` (`β = plane`, `α = fiber`). Do not rewrite E2/E3.
+- SONATA / ANBA drop-in: same card, `anba_to_secfem_input(card, fiber, plane)` gives the frame `anba_frame(fiber, plane)`;
+  `anba_angles(frame)` goes back. Angles exist only at that boundary. Do not rewrite E2/E3.
+- `secfempp` spec `secfempp/3`: canonical `matdb` (b3_matdb/1) plus per-region `{material, e1, e2, e3}` or per-cell
+  `material_id`/`e1`/`e2`/`e3`. Older specs: `b3c more secfem migrate OLD NEW`.
 
 ## Backends
 

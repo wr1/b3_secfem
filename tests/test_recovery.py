@@ -6,6 +6,7 @@ import pytest
 
 dolfinx = pytest.importorskip("dolfinx")
 
+from b3_secfem.adapters import anba_frame
 import numpy as np
 from mpi4py import MPI
 from dolfinx import mesh as dmesh
@@ -36,7 +37,7 @@ def _iso_rectangle(tmp_path, a=0.1, b=0.1, n=12):
     write_xdmf(path, m)
     inp = SectionInput(
         mesh_path=path,
-        region_materials={1: RegionMat(material=iso)},
+        region_materials={1: RegionMat(material=iso, frame=np.eye(3))},
         linear_solver="lu",
     )
     return iso, path, inp, a, b
@@ -211,7 +212,7 @@ def _rotated_ortho_rectangle(
     inp = SectionInput(
         mesh_path=path,
         region_materials={
-            1: RegionMat(material=mat, beta_deg=beta_deg, alpha_deg=alpha_deg)
+            1: RegionMat(material=mat, frame=anba_frame(alpha_deg, beta_deg))
         },
         linear_solver="lu",
     )

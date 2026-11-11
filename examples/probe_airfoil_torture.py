@@ -45,6 +45,7 @@ from cross_check_b3_gx import (  # noqa: E402
 )
 from _anba_runner_host import anba_section_from_arrays  # noqa: E402
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     OrthotropicMaterial,
     SectionInput,
@@ -162,11 +163,11 @@ def main() -> int:
     # ── b3_secfem ─────────────────────────────────────────────────────────────
     info = from_gxbeam_vtu(vtu)
     per_cell_mat = [REGION_MATERIAL[r] for r in region]
-    per_cell_alpha = np.array([REGION_THETA_DEG[r] for r in region])
+    fibre_deg = np.array([REGION_THETA_DEG[r] for r in region])
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=per_cell_mat,
-        per_cell_alpha_deg=per_cell_alpha,
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(fibre_deg)]),
     )
     res = solve(inp, backend=inp.backend)
     K_b3 = res.K   # natural [Fx, Fy, Fz, Mx, My, Mz]
@@ -176,7 +177,7 @@ def main() -> int:
     ec_b3 = np.asarray(res.elastic_center)  # compat alias for mass
 
     # ── ANBA4 ─────────────────────────────────────────────────────────────────
-    fiber_orient = per_cell_alpha              # same zero: fiber = α, plane = β
+    fiber_orient = fibre_deg              # same zero: fiber = α, plane = β
     plane_orient = np.zeros(n_cells)
     anba = anba_section_from_arrays(
         coords, quads,

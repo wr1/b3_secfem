@@ -31,6 +31,7 @@ from validation._common import (  # noqa: E402
 )
 
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     OrthotropicMaterial,
     SectionInput,
@@ -79,7 +80,7 @@ def _run_secfem(coords, quads, mat, alpha_deg, backend: str, vtu: Path) -> dict:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[mat] * info["n_cells"],
-        per_cell_alpha_deg=np.degrees(info["theta"]),
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.degrees(info["theta"]))]),
         backend=backend,  # type: ignore[arg-type]
         linear_solver="lu",
     )
