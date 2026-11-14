@@ -213,6 +213,15 @@ def mat_to_dict(mat: OrthotropicMaterial) -> dict[str, Any]:
 
 
 def mat_from_dict(d: dict[str, Any]) -> OrthotropicMaterial:
+    if "rho" not in d or d["rho"] is None:
+        raise ValueError(
+            f"material {d.get('name')!r} has no rho; a density is required. None is invented."
+        )
+    rho = float(d["rho"])
+    if not np.isfinite(rho) or rho <= 0.0:
+        raise ValueError(
+            f"material {d.get('name')!r} rho {d['rho']!r} is not a positive finite density"
+        )
     return OrthotropicMaterial(
         E1=d["E1"],
         E2=d["E2"],
@@ -223,7 +232,7 @@ def mat_from_dict(d: dict[str, Any]) -> OrthotropicMaterial:
         nu12=d["nu12"],
         nu13=d["nu13"],
         nu23=d["nu23"],
-        rho=d.get("rho", 0.0),
+        rho=rho,
         name=d.get("name"),
     )
 
