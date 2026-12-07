@@ -21,16 +21,12 @@ MAMBA_RUN ?= micromamba run -n $(MAMBA_ENV)
 
 .PHONY: help install test test-pure smoke lint format pre-commit check clean install-venv docs-figures docs
 
-PURE_TESTS := tests/test_materials.py tests/test_adapters.py \
-	tests/test_config.py tests/test_public_api.py tests/test_cli.py tests/test_common.py \
-	tests/test_require_rho.py
-
 help:
 	@echo "b3_secfem developer targets:"
 	@echo ""
 	@echo "  make install      - editable-install b3_mat, b3_secfem[dev] into the '$(MAMBA_ENV)' env (run once); point git at .githooks"
 	@echo "  make test         - run the full test suite (requires prior 'make install')"
-	@echo "  make test-pure    - pure-Python tests only (no dolfinx; matches CI)"
+	@echo "  make test-pure    - pytest tests/ (dolfinx tests skip without dolfinx; matches the CI unit job)"
 	@echo "  make smoke        - alias of test-pure (CI / pre-commit gate without fenicsx)"
 	@echo "  make lint         - ruff check"
 	@echo "  make format       - ruff format"
@@ -55,9 +51,9 @@ install:
 test:
 	$(MAMBA_RUN) python -m pytest -q --tb=short
 
-# Pure-Python tests (no dolfinx required) — runnable in any env with the deps.
+# Whole tests/ tree; dolfinx/mfem/secfempp tests skip via importorskip when absent.
 test-pure:
-	$(MAMBA_RUN) python -m pytest -q --tb=short $(PURE_TESTS)
+	$(MAMBA_RUN) python -m pytest -q --tb=short tests/
 
 smoke: test-pure
 
