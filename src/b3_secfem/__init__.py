@@ -63,12 +63,13 @@ def _solve_cpp(inp):
     import meshio
     import numpy as np
 
-    from b3_pipeline.tools import require
-
     from .recovery import UnitLoadStrainField
     from .result import SectionResult
 
-    sf = require("secfempp", what="b3_secfem backend='secfempp'")
+    try:
+        import secfempp as sf
+    except ImportError as e:  # environment dependent
+        raise ImportError("b3_secfem backend='secfempp' needs the package secfempp, which is not installed") from e
     m = meshio.read(str(inp.mesh_path))
     # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
     # secfempp section / sections commands use for prepared b3_sec2dpp sections). Mixed tri3 + quad4 sections: the meshio blocks are

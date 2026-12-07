@@ -3,8 +3,7 @@ name = "b3_secfem"
 version = "0.2.1"
 description = "Lightweight FEniCSx-based 2D cross-section property solver for composite blade/wing sections."
 readme = "README.md"
-# <3.14 cap: medcoupling has no Linux wheels for 3.14+ yet; raise when it does (see CLAUDE.md).
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 license = "MIT"
 # Note: fenics-dolfinx, petsc4py, mpi4py, fenics-ufl, fenics-basix are not
 # distributed as PyPI binary wheels. Install them via the system package
@@ -12,7 +11,6 @@ license = "MIT"
 # conda-forge/pixi, then create the project venv with
 # `uv venv --system-site-packages` so they remain visible.
 dependencies = [
-    "b3_pipeline",
     "meshio>=5.3",
     # Standalone fenicsx environments need numpy<2 to match the ABI of the
     # system (apt) fenics-dolfinx / petsc4py build (numpy 1.26.x): re-pin there
