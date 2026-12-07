@@ -19,13 +19,19 @@ from b3_secfem import (
     SectionInput,
     solve,
 )
-from b3_secfem._meshlib import (
+from b3_secfem.geometry import (
     airfoil_solid,
     hollow_cylinder,
     hollow_ellipse,
     i_beam,
     solid_ellipse,
 )
+
+
+def _built(tmp_path, builder, *args, **kwargs):
+    """Build a section with ``geometry`` and write it; returns ``(path, info)``."""
+    mesh, info = builder(*args, **kwargs)
+    return mesh.write(tmp_path / f"{builder.__name__}.xdmf"), info
 
 
 # ----------------------------------------------------------------------
@@ -37,7 +43,7 @@ def test_hollow_cylinder_axial_bending_torsion(tmp_path):
     """Thin annular ring: K[Fz, Fz] = E A; K[M*, M*] = E I; K[Mz, Mz] = G J."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     R, t = 0.05, 0.005  # mean radius 50 mm, wall 5 mm
-    path, info = hollow_cylinder(tmp_path, R, t, n_circ=64, n_rad=4)
+    path, info = _built(tmp_path, hollow_cylinder, R, t, n_circ=64, n_rad=4)
 
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
@@ -58,7 +64,7 @@ def test_hollow_cylinder_axial_bending_torsion(tmp_path):
 def test_hollow_cylinder_centres(tmp_path):
     """Symmetric annulus: tension and elastic centres at the origin."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
-    path, _info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
+    path, _info = _built(tmp_path, hollow_cylinder, 0.05, 0.005, 64, 4)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -71,7 +77,7 @@ def test_hollow_cylinder_centres(tmp_path):
 def test_hollow_cylinder_shear(tmp_path):
     """Thin-wall annulus: K[Fx, Fx] approximates G A / 2 (the thin-wall shear factor)."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
-    path, info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
+    path, info = _built(tmp_path, hollow_cylinder, 0.05, 0.005, 64, 4)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -96,7 +102,7 @@ def test_solid_ellipse_axial_bending_torsion(tmp_path):
     """
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b = 0.06, 0.04
-    path, info = solid_ellipse(tmp_path, a, b, n_circ=96, n_rad=12)
+    path, info = _built(tmp_path, solid_ellipse, a, b, n_circ=96, n_rad=12)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -113,7 +119,7 @@ def test_solid_ellipse_axial_bending_torsion(tmp_path):
 def test_solid_ellipse_centres(tmp_path):
     """Symmetric ellipse: all three centres at the origin."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
-    path, _ = solid_ellipse(tmp_path, 0.06, 0.04)
+    path, _ = _built(tmp_path, solid_ellipse, 0.06, 0.04)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -128,7 +134,7 @@ def test_hollow_ellipse_axial_and_bending(tmp_path):
     """Annular ellipse: K[Fz, Fz] = E A and K[M*,M*] = E I*."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b, t = 0.06, 0.04, 0.005
-    path, info = hollow_ellipse(tmp_path, a, b, t, n_circ=64, n_rad=4)
+    path, info = _built(tmp_path, hollow_ellipse, a, b, t, n_circ=64, n_rad=4)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -150,7 +156,7 @@ def test_i_beam_axial_and_bending(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     b, h = 0.10, 0.20  # 100 x 200 mm
     t_f, t_w = 0.012, 0.008
-    path, info = i_beam(tmp_path, b, h, t_w, t_f)
+    path, info = _built(tmp_path, i_beam, b, h, t_w, t_f)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -170,7 +176,7 @@ def test_i_beam_shear_carriers(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     b, h = 0.10, 0.20
     t_f, t_w = 0.012, 0.008
-    path, _info = i_beam(tmp_path, b, h, t_w, t_f)
+    path, _info = _built(tmp_path, i_beam, b, h, t_w, t_f)
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
     )
@@ -231,8 +237,8 @@ def test_airfoil_solid_isotropic(tmp_path):
     """Solid (filled) NACA0012-like section, isotropic. Used as a
     reference for the hollow composite cases."""
     iso = IsotropicMaterial(E=70e9, nu=0.3, rho=2700.0)
-    path, info = airfoil_solid(
-        tmp_path, chord=1.0, thickness=0.12, n_chord=32, n_thick=8
+    path, info = _built(
+        tmp_path, airfoil_solid, chord=1.0, thickness=0.12, n_chord=32, n_thick=8
     )
     inp = SectionInput(
         mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}

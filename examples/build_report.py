@@ -32,7 +32,7 @@ from b3_secfem import (
     write_xdmf,
 )
 
-from b3_secfem._meshlib import (
+from b3_secfem.geometry import (
     hollow_cylinder,
     hollow_ellipse,
     i_beam,
@@ -41,6 +41,12 @@ from b3_secfem._meshlib import (
 
 ROOT = Path(__file__).parent.resolve()
 OUT = ROOT / "report_out"
+
+
+def _built(out, builder, *args, **kwargs):
+    """Build a section with ``geometry`` and write it; returns ``(path, info)``."""
+    mesh, info = builder(*args, **kwargs)
+    return mesh.write(out / f"{builder.__name__}.xdmf"), info
 
 
 # ---------------------------------------------------------------------------
@@ -79,7 +85,7 @@ def run_solid_rectangle() -> dict:
 def run_hollow_cylinder() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     R, t = 0.05, 0.005
-    path, info = hollow_cylinder(OUT, R, t, n_circ=64, n_rad=4)
+    path, info = _built(OUT, hollow_cylinder, R, t, n_circ=64, n_rad=4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
@@ -100,7 +106,7 @@ def run_hollow_cylinder() -> dict:
 def run_solid_ellipse() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b = 0.06, 0.04
-    path, info = solid_ellipse(OUT, a, b, n_circ=96, n_rad=12)
+    path, info = _built(OUT, solid_ellipse, a, b, n_circ=96, n_rad=12)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
@@ -122,7 +128,7 @@ def run_solid_ellipse() -> dict:
 def run_hollow_ellipse() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b, t = 0.06, 0.04, 0.005
-    path, info = hollow_ellipse(OUT, a, b, t, n_circ=64, n_rad=4)
+    path, info = _built(OUT, hollow_ellipse, a, b, t, n_circ=64, n_rad=4)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     return {
@@ -142,7 +148,7 @@ def run_i_beam() -> dict:
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     b, h = 0.10, 0.20
     t_f, t_w = 0.012, 0.008
-    path, info = i_beam(OUT, b, h, t_w, t_f)
+    path, info = _built(OUT, i_beam, b, h, t_w, t_f)
     inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
     res = solve(inp, backend=inp.backend)
     G = iso.E / (2 * (1 + iso.nu))
