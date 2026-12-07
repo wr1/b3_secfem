@@ -69,3 +69,14 @@ def test_frames_are_required_and_checked():
         RegionMat(material=_iso())
     with pytest.raises(ValueError, match="right-handed"):
         RegionMat(material=_iso(), frame=np.diag([1.0, 1.0, -1.0]))
+
+
+def test_unknown_keys_are_rejected():
+    """SectionInput, RegionMat and the materials are strict: a typo is an error, not a no-op."""
+    regions = {1: RegionMat(material=_iso(), frame=np.eye(3))}
+    with pytest.raises(ValueError, match="linear_solvr"):
+        SectionInput(mesh_path="x.xdmf", region_materials=regions, linear_solvr="lu")
+    with pytest.raises(ValueError, match="beta_deg"):
+        RegionMat(material=_iso(), frame=np.eye(3), beta_deg=10.0)
+    with pytest.raises(ValueError, match="mu"):
+        IsotropicMaterial(E=70e9, nu=0.33, rho=2700.0, mu=1.0)

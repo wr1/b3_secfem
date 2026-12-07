@@ -30,7 +30,7 @@ class RegionMat(BaseModel):
     ``frame`` (3, 3): columns e1 (card axis 1, fibre), e2, e3 in section coordinates; required (vectors, no angles,
     no identity default — pass ``numpy.eye(3)`` for card axes on the section axes)."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     material: Material
     frame: np.ndarray
@@ -63,7 +63,7 @@ class SectionInput(BaseModel):
     equivalent K/M/centres/recovery fields on the same input.
     """
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     mesh_path: Path = Field(
         ..., description="XDMF mesh file (or VTU via mesh.from_gxbeam_vtu)"

@@ -12,11 +12,13 @@ The local stiffness is b3_mat's (``b3_mat.matdb_json.C_local``); these models ar
 from __future__ import annotations
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class IsotropicMaterial(BaseModel):
     """Isotropic 3D material."""
+
+    model_config = ConfigDict(extra="forbid")
 
     E: float = Field(..., gt=0, description="Young's modulus [Pa]")
     nu: float = Field(..., ge=0.0, lt=0.5, description="Poisson's ratio")
@@ -42,6 +44,8 @@ class OrthotropicMaterial(BaseModel):
     Axis 1 = fibre, 2 = in-ply, 3 = ply normal. The identity frame maps
     1 → +x, 2 → +y, 3 → +z.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     E1: float = Field(..., gt=0, description="Young's modulus, fibre [Pa]")
     E2: float = Field(..., gt=0, description="Young's modulus, transverse-2 [Pa]")
