@@ -39,7 +39,9 @@ def test_hollow_cylinder_axial_bending_torsion(tmp_path):
     R, t = 0.05, 0.005  # mean radius 50 mm, wall 5 mm
     path, info = hollow_cylinder(tmp_path, R, t, n_circ=64, n_rad=4)
 
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
@@ -57,7 +59,9 @@ def test_hollow_cylinder_centres(tmp_path):
     """Symmetric annulus: tension and elastic centres at the origin."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, _info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-12)
@@ -68,7 +72,9 @@ def test_hollow_cylinder_shear(tmp_path):
     """Thin-wall annulus: K[Fx, Fx] approximates G A / 2 (the thin-wall shear factor)."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, info = hollow_cylinder(tmp_path, 0.05, 0.005, 64, 4)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     G = iso.E / (2 * (1 + iso.nu))
     K_shear_thin = G * info["A"] / 2.0
@@ -91,7 +97,9 @@ def test_solid_ellipse_axial_bending_torsion(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b = 0.06, 0.04
     path, info = solid_ellipse(tmp_path, a, b, n_circ=96, n_rad=12)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
@@ -106,7 +114,9 @@ def test_solid_ellipse_centres(tmp_path):
     """Symmetric ellipse: all three centres at the origin."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, _ = solid_ellipse(tmp_path, 0.06, 0.04)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-6)
     np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-6)
@@ -119,7 +129,9 @@ def test_hollow_ellipse_axial_and_bending(tmp_path):
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     a, b, t = 0.06, 0.04, 0.005
     path, info = hollow_ellipse(tmp_path, a, b, t, n_circ=64, n_rad=4)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     np.testing.assert_allclose(res.K[3, 3], iso.E * info["I_xx"], rtol=4e-2)
@@ -139,7 +151,9 @@ def test_i_beam_axial_and_bending(tmp_path):
     b, h = 0.10, 0.20  # 100 x 200 mm
     t_f, t_w = 0.012, 0.008
     path, info = i_beam(tmp_path, b, h, t_w, t_f)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     np.testing.assert_allclose(res.K[3, 3], iso.E * info["I_xx"], rtol=4e-2)
@@ -157,7 +171,9 @@ def test_i_beam_shear_carriers(tmp_path):
     b, h = 0.10, 0.20
     t_f, t_w = 0.012, 0.008
     path, _info = i_beam(tmp_path, b, h, t_w, t_f)
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
 
     G = iso.E / (2 * (1 + iso.nu))
@@ -218,7 +234,9 @@ def test_airfoil_solid_isotropic(tmp_path):
     path, info = airfoil_solid(
         tmp_path, chord=1.0, thickness=0.12, n_chord=32, n_thick=8
     )
-    inp = SectionInput(mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))})
+    inp = SectionInput(
+        mesh_path=path, region_materials={1: RegionMat(material=iso, frame=np.eye(3))}
+    )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.K[2, 2], iso.E * info["A"], rtol=2e-2)
     assert res.K[4, 4] > 50.0 * res.K[3, 3]

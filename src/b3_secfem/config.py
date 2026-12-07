@@ -18,7 +18,9 @@ def as_frame(f: Any, what: str = "frame") -> np.ndarray:
 
     a = np.asarray(f, dtype=float)
     if a.shape != (3, 3):
-        raise ValueError(f"{what}: want a (3, 3) frame (columns e1, e2, e3), got shape {a.shape}")
+        raise ValueError(
+            f"{what}: want a (3, 3) frame (columns e1, e2, e3), got shape {a.shape}"
+        )
     return frame_from_vectors(a[:, 0], a[:, 1], a[:, 2])
 
 
@@ -105,11 +107,17 @@ class SectionInput(BaseModel):
         if b:
             n = len(self.per_cell_material)
             if self.per_cell_frame is None:
-                raise ValueError(f"per_cell_frame (n_cells, 3, 3) is required with per_cell_material ({n} cells)")
+                raise ValueError(
+                    f"per_cell_frame (n_cells, 3, 3) is required with per_cell_material ({n} cells)"
+                )
             f = np.asarray(self.per_cell_frame, dtype=float)
             if f.shape != (n, 3, 3):
-                raise ValueError(f"per_cell_frame shape {f.shape} does not match (n_cells={n}, 3, 3)")
-            self.per_cell_frame = np.stack([as_frame(f[k], f"per_cell_frame[{k}]") for k in range(n)])
+                raise ValueError(
+                    f"per_cell_frame shape {f.shape} does not match (n_cells={n}, 3, 3)"
+                )
+            self.per_cell_frame = np.stack(
+                [as_frame(f[k], f"per_cell_frame[{k}]") for k in range(n)]
+            )
         elif self.per_cell_frame is not None:
             raise ValueError("per_cell_frame without per_cell_material")
         return self

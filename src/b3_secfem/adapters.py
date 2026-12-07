@@ -75,7 +75,9 @@ def anba_angles(frame: np.ndarray) -> tuple[float, float]:
     f = as_frame(frame, "anba_angles")
     e1, e2 = f[:, 0], f[:, 1]
     if abs(e2[2]) > 1e-9:
-        raise ValueError(f"anba_angles: e2 = {e2.tolist()} has an out-of-plane component; not an ANBA (fiber, plane) frame")
+        raise ValueError(
+            f"anba_angles: e2 = {e2.tolist()} has an out-of-plane component; not an ANBA (fiber, plane) frame"
+        )
     plane = np.degrees(np.arctan2(-e2[0], e2[1]))
     eb = np.array([e2[1], -e2[0]])
     fiber = np.degrees(np.arctan2(-e1[2], e1[:2] @ eb))
@@ -105,7 +107,9 @@ def swap23(mat: OrthotropicMaterial) -> OrthotropicMaterial:
     )
 
 
-def anba_to_secfem_input(mat: Material, fiber_deg: float, plane_deg: float) -> SecfemPlacement:
+def anba_to_secfem_input(
+    mat: Material, fiber_deg: float, plane_deg: float
+) -> SecfemPlacement:
     """SONATA / ANBA ``(card, fiber, plane)`` → secfem placement. The card is forwarded unchanged."""
     return SecfemPlacement(material=mat, frame=anba_frame(fiber_deg, plane_deg))
 

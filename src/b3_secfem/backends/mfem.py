@@ -91,8 +91,10 @@ def _load_mfem_mesh(inp: SectionInput) -> tuple[Any, np.ndarray | None, int]:
 
     types = {cb.type for cb in m.cells}
     if len(types) > 1:
-        raise ValueError(f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
-                         "(mixed tri + quad sections: backend='secfempp')")
+        raise ValueError(
+            f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
+            "(mixed tri + quad sections: backend='secfempp')"
+        )
     # Find first 2D cell block
     cells = None
     ctype = None
@@ -405,6 +407,7 @@ def solve(inp: SectionInput) -> SectionResult:
     d1: dict[int, np.ndarray] = {}
     for i in STAGE1_MODES:
         d1[i] = ksolve(-(Cmat @ d0[i]))
+
     # Stage 2 (shear chains, ANBA4 / Giavotto-Morandini; same as secfempp and the fenicsx backend): the RHS
     # Mmat c1 - (Cmat - Cmatᵀ) c2 must be orthogonal to the axial and torsion rigid modes; c1 (bending kinematic)
     # and c2 (bending warping) are corrected by combinations of the axial/torsion chains first. The KKT solve

@@ -145,20 +145,29 @@ def solve(inp: SectionInput) -> SectionResult:
         return out
 
     va, vt = _rhs2(d0_fields[2], d1_fields[2]), _rhs2(d0_fields[5], d1_fields[5])
-    A2 = np.array([[va.dot(ax0_vec), vt.dot(ax0_vec)], [va.dot(to0_vec), vt.dot(to0_vec)]])
+    A2 = np.array(
+        [[va.dot(ax0_vec), vt.dot(ax0_vec)], [va.dot(to0_vec), vt.dot(to0_vec)]]
+    )
     for sh, bend in ((0, 4), (1, 3)):
         res = _rhs2(d0_fields[bend], d1_fields[bend])
         xc = np.linalg.solve(A2, np.array([res.dot(ax0_vec), res.dot(to0_vec)]))
         c2 = fem.Function(V, name=f"c2_{bend}")
-        c2.x.array[:] = (d1_fields[bend].x.array - xc[0] * d1_fields[2].x.array
-                         - xc[1] * d1_fields[5].x.array)
+        c2.x.array[:] = (
+            d1_fields[bend].x.array
+            - xc[0] * d1_fields[2].x.array
+            - xc[1] * d1_fields[5].x.array
+        )
         c2.x.scatter_forward()
         c1 = d0_fields[bend] - xc[0] * d0_fields[2] - xc[1] * d0_fields[5]
         d0_fields[bend], d1_fields[bend] = c1, c2
         d0_fields[sh] = c1
         d1_fields[sh] = c2
         d2_fields[sh] = _solve_with_nullspace(
-            V, ksp, fem.form(chain_rhs_stage2(C_func, v, c1, c2)), nullspace, name=f"d2_{sh}"
+            V,
+            ksp,
+            fem.form(chain_rhs_stage2(C_func, v, c1, c2)),
+            nullspace,
+            name=f"d2_{sh}",
         )
 
     # 7th cell problem: section-averaged in-plane shear stiffness.

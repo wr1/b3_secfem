@@ -144,7 +144,6 @@ def recover_strains(result: SectionResult) -> StrainField:
     sig = np.zeros((6, n_cells, 6))
     sigM = np.zeros((6, n_cells, 6))
 
-    x = ufl.SpatialCoordinate(mesh)
     C_arr = Q_func.x.array.reshape(n_cells, 6, 6)
     C_arrM = (
         result.Cmat_func.x.array.reshape(n_cells, 6, 6)
@@ -163,7 +162,9 @@ def recover_strains(result: SectionResult) -> StrainField:
 
     primary = result.u_solutions
     if result.d0_solutions is None:
-        raise ValueError("result lacks d0_solutions (fenicsx solve state); recovery needs the solved d_0 fields")
+        raise ValueError(
+            "result lacks d0_solutions (fenicsx solve state); recovery needs the solved d_0 fields"
+        )
     for i in ALL_MODES:
         if primary[i] is None:
             continue
@@ -289,7 +290,9 @@ def recover_unit_load_strains(result: SectionResult) -> UnitLoadStrainField:
     The returned arrays have shape (6, n_cells, 6) with the same Voigt
     convention and cell ordering as ``recover_strains``.
     """
-    if getattr(result, "unit_load", None) is not None:  # backend='secfempp': recovered in C++
+    if (
+        getattr(result, "unit_load", None) is not None
+    ):  # backend='secfempp': recovered in C++
         return result.unit_load
     if (
         result.R is None

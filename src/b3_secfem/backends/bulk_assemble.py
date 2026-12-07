@@ -351,4 +351,6 @@ def resolve_assemble_mode() -> str:
         raise RuntimeError("B3_SECFEM_MFEM_ASSEMBLE=numba but numba is not importable")
     if raw in ("numba", "numpy"):
         return raw
-    raise ValueError(f"B3_SECFEM_MFEM_ASSEMBLE={raw!r}: expected bulk | python | numba | numpy")
+    raise ValueError(
+        f"B3_SECFEM_MFEM_ASSEMBLE={raw!r}: expected bulk | python | numba | numpy"
+    )

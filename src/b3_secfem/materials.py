@@ -20,7 +20,9 @@ class IsotropicMaterial(BaseModel):
 
     E: float = Field(..., gt=0, description="Young's modulus [Pa]")
     nu: float = Field(..., ge=0.0, lt=0.5, description="Poisson's ratio")
-    rho: float = Field(..., gt=0.0, description="Density [kg/m^3] (required; no default)")
+    rho: float = Field(
+        ..., gt=0.0, description="Density [kg/m^3] (required; no default)"
+    )
     name: str | None = None
 
     def stiffness(self) -> dict:
@@ -50,12 +52,20 @@ class OrthotropicMaterial(BaseModel):
     nu12: float = Field(..., description="Major Poisson 1-2")
     nu13: float = Field(..., description="Major Poisson 1-3")
     nu23: float = Field(..., description="Major Poisson 2-3")
-    rho: float = Field(..., gt=0.0, description="Density [kg/m^3] (required; no default)")
+    rho: float = Field(
+        ..., gt=0.0, description="Density [kg/m^3] (required; no default)"
+    )
     name: str | None = None
 
     def stiffness(self) -> dict:
         """Canonical b3_matdb/1 stiffness block (same axes and names)."""
-        return {"type": "ortho", **{k: getattr(self, k) for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23")}}
+        return {
+            "type": "ortho",
+            **{
+                k: getattr(self, k)
+                for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23")
+            },
+        }
 
     def C_local(self) -> np.ndarray:
         """6x6 orthotropic stiffness in (1,2,3) frame, Voigt order (b3_mat)."""

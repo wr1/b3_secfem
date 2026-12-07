@@ -149,9 +149,7 @@ def _compare_sigma_zz(ul, anba, loads=STAGE1, tol=0.05):
 def test_iso_and_asym_unit_sigma_zz_matches_anba(tmp_path, fiber, plane, mat, tag):
     coords, quads, _area = rectangle(0.04, 0.01, 8, 4)
     place = anba_to_secfem_input(mat, fiber, plane)
-    ul = _solve_secfem_fields(
-        coords, quads, place.material, place.frame, tmp_path, tag
-    )
+    ul = _solve_secfem_fields(coords, quads, place.material, place.frame, tmp_path, tag)
     anba = _solve_anba_fields(coords, quads, mat, fiber, plane)
     rec = _compare_sigma_zz(ul, anba)
     # Fy residual is recorded, not asserted.

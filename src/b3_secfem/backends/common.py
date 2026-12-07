@@ -20,7 +20,9 @@ def get_backend_name_from_inp(inp: Any) -> str:
     return getattr(inp, "backend", "fenicsx")
 
 
-def _stiffness_triplet(mat: Any, frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _stiffness_triplet(
+    mat: Any, frame: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(C_global, C_mat, C_local) for one ply frame (columns e1, e2, e3; b3_mat bond / rotate).
 
     ``C_global = T C_local T.T`` maps global strain to global stress.

@@ -87,29 +87,39 @@ def test_anba_frame_identity():
 
 
 def test_anba_fiber90_puts_the_fibre_on_minus_z():
-    np.testing.assert_allclose(anba_frame(90.0, 0.0)[:, 0], [0.0, 0.0, -1.0], atol=1e-15)
+    np.testing.assert_allclose(
+        anba_frame(90.0, 0.0)[:, 0], [0.0, 0.0, -1.0], atol=1e-15
+    )
 
 
 def test_anba_angle_round_trip():
     for fiber in (0.0, 30.0, 90.0, -61.0):
         for plane in (0.0, 30.0, -45.0, 170.0):
-            np.testing.assert_allclose(anba_angles(anba_frame(fiber, plane)), [fiber, plane], atol=1e-12)
+            np.testing.assert_allclose(
+                anba_angles(anba_frame(fiber, plane)), [fiber, plane], atol=1e-12
+            )
 
 
 def test_anba_angles_rejects_frames_anba_cannot_reach():
     with pytest.raises(ValueError, match="out-of-plane"):
-        anba_angles(np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]).T)  # e2 = +z
+        anba_angles(
+            np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]).T
+        )  # e2 = +z
 
 
 def test_gxbeam_theta_is_the_fibre_tilt():
-    np.testing.assert_allclose(gxbeam_frame(np.pi / 4), anba_frame(45.0, 0.0), atol=1e-15)
+    np.testing.assert_allclose(
+        gxbeam_frame(np.pi / 4), anba_frame(45.0, 0.0), atol=1e-15
+    )
 
 
 def test_anba_T_equals_the_frame_bond_matrix():
     """First-principles map: ANBA T(plane, fiber) = bond(anba_frame(fiber, plane))."""
     for fiber in (0.0, 30.0, 45.0, 90.0):
         for plane in (0.0, 30.0, -45.0, 90.0):
-            np.testing.assert_allclose(bond(anba_frame(fiber, plane)), _anba_T(plane, fiber), atol=1e-12)
+            np.testing.assert_allclose(
+                bond(anba_frame(fiber, plane)), _anba_T(plane, fiber), atol=1e-12
+            )
 
 
 def test_same_card_same_C_after_frame_map():
@@ -119,7 +129,12 @@ def test_same_card_same_C_after_frame_map():
     for fiber in (0.0, 30.0, 90.0):
         for plane in (0.0, 30.0, -45.0):
             T_anba = _anba_T(plane, fiber)
-            np.testing.assert_allclose(rotate(C, anba_frame(fiber, plane)), T_anba @ C @ T_anba.T, rtol=1e-10, atol=1e-3)
+            np.testing.assert_allclose(
+                rotate(C, anba_frame(fiber, plane)),
+                T_anba @ C @ T_anba.T,
+                rtol=1e-10,
+                atol=1e-3,
+            )
 
 
 def test_anba_to_secfem_input_does_not_swap_card():
@@ -135,7 +150,9 @@ def test_secfem_to_anba_input_does_not_swap_card():
     mat = _asym()
     placed = secfem_to_anba_input(mat, anba_frame(90.0, 0.0))
     assert placed.material.E2 == mat.E2
-    np.testing.assert_allclose([placed.fiber_deg, placed.plane_deg], [90.0, 0.0], atol=1e-12)
+    np.testing.assert_allclose(
+        [placed.fiber_deg, placed.plane_deg], [90.0, 0.0], atol=1e-12
+    )
 
 
 def test_swap23_is_involution():

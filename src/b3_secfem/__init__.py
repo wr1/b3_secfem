@@ -50,7 +50,9 @@ def solve(inp, backend: str):
     if backend == "secfempp":
         return _solve_cpp(inp)
     if backend not in ("fenicsx", "mfem"):
-        raise ValueError(f"b3_secfem.solve: backend={backend!r} not in ('secfempp', 'fenicsx', 'mfem')")
+        raise ValueError(
+            f"b3_secfem.solve: backend={backend!r} not in ('secfempp', 'fenicsx', 'mfem')"
+        )
     return _solve(inp.model_copy(update={"backend": backend}))
 
 
@@ -69,7 +71,9 @@ def _solve_cpp(inp):
     try:
         import secfempp as sf
     except ImportError as e:  # environment dependent
-        raise ImportError("b3_secfem backend='secfempp' needs the package secfempp, which is not installed") from e
+        raise ImportError(
+            "b3_secfem backend='secfempp' needs the package secfempp, which is not installed"
+        ) from e
     m = meshio.read(str(inp.mesh_path))
     # secfempp is a quad (Q2) code: a triangle enters as a degenerate quad [a, b, c, c] (same element the playbook's
     # secfempp section / sections commands use for prepared b3_sec2dpp sections). Mixed tri3 + quad4 sections: the meshio blocks are
@@ -83,10 +87,14 @@ def _solve_cpp(inp):
         elif cb.type == "triangle":
             blocks.append(np.column_stack([d, d[:, 2]]))
         else:
-            raise ValueError(f"backend='secfempp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
-                             "triangle and quad cells are supported")
+            raise ValueError(
+                f"backend='secfempp': {inp.mesh_path} has a {cb.type!r} cell block ({len(d)} cells); only "
+                "triangle and quad cells are supported"
+            )
     if not blocks:
-        raise ValueError(f"backend='secfempp': {inp.mesh_path} has no quad or triangle cells")
+        raise ValueError(
+            f"backend='secfempp': {inp.mesh_path} has no quad or triangle cells"
+        )
     quads = np.concatenate(blocks)
     pts = m.points[:, :2]
     if inp.degree != 2:
@@ -101,36 +109,71 @@ def _solve_cpp(inp):
         key = repr((mt.rho, sorted(mt.stiffness().items())))
         if key not in names:
             name = f"{mt.name or 'm'}_{len(mats) + 1}"
-            mats[name] = {"id": len(mats) + 1, "rho": float(mt.rho), "stiffness": mt.stiffness()}
+            mats[name] = {
+                "id": len(mats) + 1,
+                "rho": float(mt.rho),
+                "stiffness": mt.stiffness(),
+            }
             names[key] = name
         return names[key]
 
     def _region(mt, frame) -> dict:
         f = np.asarray(frame, float)
-        return {"material": _card(mt), "e1": f[:, 0].tolist(), "e2": f[:, 1].tolist(), "e3": f[:, 2].tolist()}
+        return {
+            "material": _card(mt),
+            "e1": f[:, 0].tolist(),
+            "e2": f[:, 1].tolist(),
+            "e3": f[:, 2].tolist(),
+        }
 
     if inp.per_cell_material is not None:  # one region per cell
         n = len(inp.per_cell_material)
-        regions = {str(k + 1): _region(mt, inp.per_cell_frame[k]) for k, mt in enumerate(inp.per_cell_material)}
+        regions = {
+            str(k + 1): _region(mt, inp.per_cell_frame[k])
+            for k, mt in enumerate(inp.per_cell_material)
+        }
         tags = np.arange(1, n + 1, dtype=np.int32)
     else:
         tags = None
-        for v in m.cell_data.values():  # one array per block, block order = file cell order
+        for (
+            v
+        ) in m.cell_data.values():  # one array per block, block order = file cell order
             tags = np.concatenate([np.asarray(b, dtype=np.int32).ravel() for b in v])
             break
         if tags is None:
-            raise ValueError(f"backend='secfempp': {inp.mesh_path} has no cell tag array for the region materials "
-                             "(no single-region default)")
-        regions = {str(t): _region(r.material, r.frame) for t, r in inp.region_materials.items()}
+            raise ValueError(
+                f"backend='secfempp': {inp.mesh_path} has no cell tag array for the region materials "
+                "(no single-region default)"
+            )
+        regions = {
+            str(t): _region(r.material, r.frame)
+            for t, r in inp.region_materials.items()
+        }
     r = sf.solve_arrays(pts, quads, tags, mj.document(mats), regions)
-    ul = UnitLoadStrainField(epsilon=r["epsilon"], sigma=r["sigma"], cell_areas=r["cell_areas"],
-                             epsilon_mat=r["epsilon_mat"], sigma_mat=r["sigma_mat"],
-                             epsilon_xy=r["epsilon_xy"], sigma_xy=r["sigma_xy"])
+    ul = UnitLoadStrainField(
+        epsilon=r["epsilon"],
+        sigma=r["sigma"],
+        cell_areas=r["cell_areas"],
+        epsilon_mat=r["epsilon_mat"],
+        sigma_mat=r["sigma_mat"],
+        epsilon_xy=r["epsilon_xy"],
+        sigma_xy=r["sigma_xy"],
+    )
     K = r["K"]
-    return SectionResult(K=K, M=r["M"], S=np.linalg.inv(K), R=r["R"], backend="secfempp",
-                         shear_center=tuple(r["shear_center"]), tension_center=tuple(r["tension_center"]),
-                         elastic_center=tuple(r["mass_center"]), mass_center=tuple(r["mass_center"]),
-                         K_section_xy=r["K_section_xy"], unit_load=ul, oci=np.arange(len(quads)))
+    return SectionResult(
+        K=K,
+        M=r["M"],
+        S=np.linalg.inv(K),
+        R=r["R"],
+        backend="secfempp",
+        shear_center=tuple(r["shear_center"]),
+        tension_center=tuple(r["tension_center"]),
+        elastic_center=tuple(r["mass_center"]),
+        mass_center=tuple(r["mass_center"]),
+        K_section_xy=r["K_section_xy"],
+        unit_load=ul,
+        oci=np.arange(len(quads)),
+    )
 
 
 def recover_strains(result):

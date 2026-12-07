@@ -49,11 +49,17 @@ def _build_input(spec: dict) -> SectionInput:
         elif kind == "isotropic":
             mat = IsotropicMaterial(**{kk: v for kk, v in m.items() if kk != "type"})
         else:
-            raise ValueError(f"region {k}: material type must be 'orthotropic' or 'isotropic', got {kind!r}")
+            raise ValueError(
+                f"region {k}: material type must be 'orthotropic' or 'isotropic', got {kind!r}"
+            )
         miss = [a for a in ("e1", "e2", "e3") if a not in entry]
         if miss:
-            raise ValueError(f"region {k}: missing {miss} (the ply frame vectors are required)")
-        rm[int(k)] = RegionMat(material=mat, frame=np.column_stack([entry["e1"], entry["e2"], entry["e3"]]))
+            raise ValueError(
+                f"region {k}: missing {miss} (the ply frame vectors are required)"
+            )
+        rm[int(k)] = RegionMat(
+            material=mat, frame=np.column_stack([entry["e1"], entry["e2"], entry["e3"]])
+        )
     inp = SectionInput(
         mesh_path=Path(spec["mesh_path"]),
         degree=spec.get("degree", 2),
@@ -143,7 +149,10 @@ def main(argv: list[str] | None = None) -> int:
 
     backend = args.backend or spec.get("backend")
     if backend is None:
-        print('error: no backend: pass --backend or set "backend" in the spec (fenicsx|mfem)', file=sys.stderr)
+        print(
+            'error: no backend: pass --backend or set "backend" in the spec (fenicsx|mfem)',
+            file=sys.stderr,
+        )
         return 2
     res = solve(inp, backend=backend)
 

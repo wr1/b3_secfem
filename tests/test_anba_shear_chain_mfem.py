@@ -16,13 +16,25 @@ from b3_secfem import SectionInput, solve, write_quad_xdmf
 from b3_secfem.config import RegionMat
 from b3_secfem.materials import OrthotropicMaterial
 
-D = json.loads((Path(__file__).parent / "data" / "anba_mfem" / "general_frame_solid.json").read_text())
+D = json.loads(
+    (
+        Path(__file__).parent / "data" / "anba_mfem" / "general_frame_solid.json"
+    ).read_text()
+)
 
 
 def test_mfem_matches_fenicsx_and_anba(tmp_path):
     r = D["region"]
-    v = {k: r["material"][k] for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23", "rho")}
-    regs = {1: RegionMat(material=OrthotropicMaterial(**v), frame=np.column_stack([r["e1"], r["e2"], r["e3"]]))}
+    v = {
+        k: r["material"][k]
+        for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23", "rho")
+    }
+    regs = {
+        1: RegionMat(
+            material=OrthotropicMaterial(**v),
+            frame=np.column_stack([r["e1"], r["e2"], r["e3"]]),
+        )
+    }
     p = tmp_path / "s.xdmf"
     write_quad_xdmf(str(p), np.asarray(D["points"]), np.asarray(D["quads"]))
     inp = SectionInput(mesh_path=p, region_materials=regs, linear_solver="lu")
