@@ -1,6 +1,7 @@
-"""mfem backend shear chain (ANBA correction step): single-region fully anisotropic solid (beta=61, alpha=-27,
-E2 > E1, G13 << G12), where the old chain had K00 at 0.14x. mfem must match fenicsx (same Q2 discretisation)
-and ANBA4 (P2 triangles; 2.9 % residual from the element type on this extreme material)."""
+"""mfem backend shear chain (ANBA correction step): single-region fully anisotropic solid (fibre out of the section
+plane and off both section axes, E2 > E1, G13 << G12), where the old chain had K00 at 0.14x. mfem must match fenicsx
+(same Q2 discretisation) and ANBA4 (P2 triangles; 2.9 % residual from the element type on this extreme material).
+The ply frame is stored as vectors e1, e2, e3 (ANBA fiber=-27, plane=61)."""
 
 import json
 from pathlib import Path
@@ -15,38 +16,17 @@ from b3_secfem import SectionInput, solve, write_quad_xdmf
 from b3_secfem.config import RegionMat
 from b3_secfem.materials import OrthotropicMaterial
 
-D = json.loads(
-    (
-        Path(__file__).parent / "data" / "anba_mfem" / "general_beta_alpha_solid.json"
-    ).read_text()
-)
+D = json.loads((Path(__file__).parent / "data" / "anba_mfem" / "general_frame_solid.json").read_text())
 
 
 def test_mfem_matches_fenicsx_and_anba(tmp_path):
     r = D["region"]
-    v = {
-        k: r["material"][k]
-        for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23", "rho")
-    }
-    regs = {
-        1: RegionMat(
-            material=OrthotropicMaterial(**v),
-            beta_deg=r["beta_deg"],
-            alpha_deg=r["alpha_deg"],
-        )
-    }
+    v = {k: r["material"][k] for k in ("E1", "E2", "E3", "G12", "G13", "G23", "nu12", "nu13", "nu23", "rho")}
+    regs = {1: RegionMat(material=OrthotropicMaterial(**v), frame=np.column_stack([r["e1"], r["e2"], r["e3"]]))}
     p = tmp_path / "s.xdmf"
     write_quad_xdmf(str(p), np.asarray(D["points"]), np.asarray(D["quads"]))
-    K = {
-        b: np.asarray(
-            solve(
-                SectionInput(
-                    mesh_path=p, region_materials=regs, backend=b, linear_solver="lu"
-                )
-            ).K
-        )
-        for b in ("fenicsx", "mfem")
-    }
+    inp = SectionInput(mesh_path=p, region_materials=regs, linear_solver="lu")
+    K = {b: np.asarray(solve(inp, backend=b).K) for b in ("fenicsx", "mfem")}
     Ka = np.asarray(D["K_anba"])
     den = np.sqrt(np.outer(np.diag(Ka), np.diag(Ka)))
     assert (np.abs(K["mfem"] - K["fenicsx"]) / den).max() < 1e-6
