@@ -23,8 +23,14 @@ from .config import RegionMat, SectionInput
 from .materials import IsotropicMaterial, OrthotropicMaterial
 
 
-def _build_input(spec: dict) -> SectionInput:
+def _build_input(spec: dict, base_dir: Path = Path()) -> SectionInput:
     """Parse a JSON spec into a SectionInput.
+
+    ``mesh_path`` is resolved relative to ``base_dir`` (the spec file's directory when
+    run from the CLI). ``region_materials`` is parsed here; every other key is a
+    ``SectionInput`` field (``degree``, ``backend``, ``linear_solver``, ``assembly``) and
+    is validated by it, so an unknown key is an error. The per-cell mode
+    (``per_cell_*``) is not available from JSON.
 
     JSON schema (region-based)::
         {
@@ -39,6 +45,14 @@ def _build_input(spec: dict) -> SectionInput:
           }
         }
     """
+    for key in ("mesh_path", "region_materials"):
+        if key not in spec:
+            raise ValueError(f"spec has no {key!r}")
+    per_cell = [k for k in spec if k.startswith("per_cell")]
+    if per_cell:
+        raise ValueError(
+            f"{per_cell}: per-cell inputs are not available from a JSON spec"
+        )
     rm: dict[int, RegionMat] = {}
     # every region names its material type and its ply frame vectors (no identity / isotropic defaults)
     for k, entry in spec["region_materials"].items():
@@ -60,15 +74,9 @@ def _build_input(spec: dict) -> SectionInput:
         rm[int(k)] = RegionMat(
             material=mat, frame=np.column_stack([entry["e1"], entry["e2"], entry["e3"]])
         )
-    inp = SectionInput(
-        mesh_path=Path(spec["mesh_path"]),
-        degree=spec.get("degree", 2),
-        region_materials=rm,
-    )
-    if "backend" in spec:
-        # pydantic will validate the Literal
-        inp = inp.model_copy(update={"backend": spec["backend"]})
-    return inp
+    rest = {k: v for k, v in spec.items() if k not in ("mesh_path", "region_materials")}
+    mesh_path = base_dir / spec["mesh_path"]  # absolute paths stay absolute
+    return SectionInput(mesh_path=mesh_path, region_materials=rm, **rest)
 
 
 def _print_K(K: np.ndarray, console: Console) -> None:
@@ -100,8 +108,23 @@ def _result_to_json(res: Any) -> dict[str, Any]:
     return payload
 
 
+def _run(args: argparse.Namespace):
+    """Load the spec, build the input and solve; input errors propagate to ``main``."""
+    with args.spec.open() as f:
+        spec = json.load(f)
+    inp = _build_input(spec, base_dir=args.spec.resolve().parent)
+    backend = args.backend or spec.get("backend")
+    if backend is None:
+        raise ValueError(
+            'no backend: pass --backend or set "backend" in the spec (fenicsx|mfem)'
+        )
+
+    from . import solve
+
+    return solve(inp, backend=backend)
+
+
 def main(argv: list[str] | None = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(
         description="b3_secfem cross-section solver",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -113,9 +136,13 @@ def main(argv: list[str] | None = None) -> int:
             "  {\n"
             '    "mesh_path": "section.xdmf",\n'
             '    "region_materials": {\n'
-            '      "1": {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000}}\n'
+            '      "1": {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},\n'
+            '            "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]}\n'
             "    }\n"
             "  }\n"
+            "\n"
+            "A relative mesh_path is relative to the spec file. Exit codes: 0 ok, 2 bad\n"
+            "usage or input (message on stderr, no traceback).\n"
             "\n"
             "Machine output: --json / -j writes K, M, centres, backend to stdout\n"
             "(stable contract for scripts; default remains the Rich human table)."
@@ -129,31 +156,26 @@ def main(argv: list[str] | None = None) -> int:
         help='FEM backend (overrides JSON "backend" if set)',
     )
     parser.add_argument(
+        "-v", "--verbose", action="store_true", help="log solver progress (INFO)"
+    )
+    parser.add_argument(
         "--json",
         "-j",
         action="store_true",
         help="Emit numeric K/M/centres/backend as JSON on stdout (no Rich)",
     )
     args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s %(name)s %(message)s",
+    )
 
-    if not args.spec.is_file():
-        print(f"error: spec not found: {args.spec}", file=sys.stderr)
-        return 1
-
-    with args.spec.open() as f:
-        spec = json.load(f)
-    inp = _build_input(spec)
-
-    from . import solve
-
-    backend = args.backend or spec.get("backend")
-    if backend is None:
-        print(
-            'error: no backend: pass --backend or set "backend" in the spec (fenicsx|mfem)',
-            file=sys.stderr,
-        )
+    try:
+        res = _run(args)
+    except (OSError, ValueError, KeyError, ImportError) as exc:
+        # bad input (file, JSON, spec, validation, missing backend package): a message, not a traceback
+        print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
-    res = solve(inp, backend=backend)
 
     if args.json:
         json.dump(_result_to_json(res), sys.stdout, indent=2)
