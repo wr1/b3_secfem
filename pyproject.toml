@@ -1,6 +1,6 @@
 [project]
 name = "b3_secfem"
-version = "0.2.1"
+version = "0.3.0.dev0"
 description = "Lightweight FEniCSx-based 2D cross-section property solver for composite blade/wing sections."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,8 +19,11 @@ dependencies = [
     # monorepo workspace needs numpy>=2 (frd2vtu via the CalculiX interface)
     # and the dolfinx backend is optional in-workspace.
     "numpy",
-    "pydantic>=2",
+    "pydantic>=2.6",  # ConfigDict(extra="forbid") + model validators
     "rich",
+    # b3_mat supplies the material stiffness (b3_mat.matdb_json). Core, not an
+    # extra: every solve needs it. The public wr1/b3_mat has no matdb_json yet,
+    # so install it from the b3_mat in the b3 monorepo (or a release that has it).
     "b3_mat",
     # PyMFEM 4.8+ ships manylinux wheels only (numpy-1/2 agnostic); the sdist
     # asserts on Windows. Older versions are sdist-only and need a native MFEM
@@ -31,7 +34,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff", "matplotlib", "pre-commit", "numba>=0.59"]
+viz = ["matplotlib>=3.7"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff", "pre-commit", "b3_secfem[viz,numba]"]
 # Optional fast path for mfem bulk assembly (falls back to numpy bulk / python integrator).
 numba = ["numba>=0.59"]
 # mfem is a Linux-only core dep (the wheel-only, no-system-deps backend);
@@ -52,12 +56,22 @@ allow-direct-references = true
 [tool.hatch.build.targets.wheel]
 packages = ["src/b3_secfem"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["public/", "examples/", ".githooks/", "dockb.json", "uv.lock"]
+
 # In the b3_master uv workspace, b3_mat resolves via `workspace = true`. For
 # standalone use, the Makefile's `install` target installs it as a path-editable
 # source (../b3_mat).
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["b3_secfem"]
+branch = true
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 
 [tool.ruff]
 line-length = 88

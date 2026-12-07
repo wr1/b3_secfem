@@ -21,6 +21,8 @@ Backend-dependent surface (import on use; only the chosen backend's deps are req
     to_gxbeam_order, from_gxbeam_order, to_anba_order
 """
 
+from importlib.metadata import version as _dist_version
+
 from .adapters import (
     anba_angles,
     anba_frame,
@@ -263,7 +265,10 @@ def warm_up(**kwargs):
     return _wu(**kwargs)
 
 
+__version__ = _dist_version("b3_secfem")
+
 __all__ = [
+    "__version__",
     "anba_angles",
     "anba_frame",
     "anba_to_secfem_input",

@@ -180,3 +180,12 @@ def test_removed_names_are_gone():
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(mod)
     assert "elastic_center" not in b3_secfem.SectionResult.model_fields
+
+
+def test_version_comes_from_the_installed_metadata():
+    import importlib.metadata
+
+    import b3_secfem
+
+    assert b3_secfem.__version__ == importlib.metadata.version("b3_secfem")
+    assert "__version__" in b3_secfem.__all__
