@@ -40,7 +40,6 @@ meshes.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -77,115 +76,29 @@ def _require_mfem():
 
 
 def _load_mfem_mesh(inp: SectionInput) -> tuple[Any, np.ndarray | None, int]:
-    """Load mesh via meshio and build an mfem.Mesh preserving input cell order.
+    """Read the section mesh (``mesh_io``) and build an mfem.Mesh in file cell order.
 
-    Returns (mfem_mesh, tags_per_cell or None, n_cells).
-    Only quads are fully supported today (the dominant case in examples
-    and cross-check ladder). Tri support is straightforward to add.
+    Returns (mfem_mesh, tags_per_cell or None, n_cells). One cell type per
+    mesh (quad or triangle); mixed meshes are rejected by the reader.
     """
     _require_mfem()
-    import meshio
+    from ..mesh_io import read_section_mesh
 
-    path = Path(inp.mesh_path)
-    m = meshio.read(str(path))
-
-    types = {cb.type for cb in m.cells}
-    if len(types) > 1:
-        raise ValueError(
-            f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
-            "(mixed tri + quad sections: backend='secfempp')"
-        )
-    # Find first 2D cell block
-    cells = None
-    ctype = None
-    for cb in m.cells:
-        if cb.type in ("quad", "quadrilateral"):
-            cells = cb.data.astype(np.int64)
-            ctype = "quad"
-            break
-        if cb.type in ("triangle", "tri"):
-            cells = cb.data.astype(np.int64)
-            ctype = "tri"
-            break
-    if cells is None:
-        raise ValueError(f"no quad or tri cells found in {path}")
-
-    nodes = m.points[:, :2].astype(np.float64)
+    section = read_section_mesh(inp.mesh_path)
+    nodes, cells = section.points, section.cells
     n_cells = cells.shape[0]
 
-    # CCW validation + fix (same shoelace as the rest of the package)
-    p = nodes[cells]
-    if ctype == "quad":
-        sa = (
-            p[:, 0, 0] * p[:, 1, 1]
-            - p[:, 1, 0] * p[:, 0, 1]
-            + p[:, 1, 0] * p[:, 2, 1]
-            - p[:, 2, 0] * p[:, 1, 1]
-            + p[:, 2, 0] * p[:, 3, 1]
-            - p[:, 3, 0] * p[:, 2, 1]
-            + p[:, 3, 0] * p[:, 0, 1]
-            - p[:, 0, 0] * p[:, 3, 1]
-        )
-        flip = sa < 0
-        if flip.any():
-            cells[flip] = cells[flip][:, [0, 3, 2, 1]]
-        # MFEM quad node ordering is usually CCW BL-BR-TR-TL or similar;
-        # we keep the CCW order from the file.
-    else:
-        # tri shoelace (simpler)
-        sa = (
-            p[:, 0, 0] * p[:, 1, 1]
-            - p[:, 1, 0] * p[:, 0, 1]
-            + p[:, 1, 0] * p[:, 2, 1]
-            - p[:, 2, 0] * p[:, 1, 1]
-            + p[:, 2, 0] * p[:, 0, 1]
-            - p[:, 0, 0] * p[:, 2, 1]
-        )
-        flip = sa < 0
-        if flip.any():
-            cells[flip] = cells[flip][:, [0, 2, 1]]
-
-    # Build mfem.Mesh from vertices + elements using the proper AddQuad/AddTriangle API
-    nv = nodes.shape[0]
-    ne = n_cells
-    mesh = mfem.Mesh(2, nv, ne, 0, 2)  # dim, nvert, nelem, nbdr, spaceDim
-
-    for i in range(nv):
-        mesh.AddVertex(nodes[i])
-
-    if ctype == "quad":
-        for i in range(ne):
-            mesh.AddQuad(
-                int(cells[i, 0]), int(cells[i, 1]), int(cells[i, 2]), int(cells[i, 3])
-            )
-    else:
-        for i in range(ne):
-            mesh.AddTriangle(int(cells[i, 0]), int(cells[i, 1]), int(cells[i, 2]))
-
+    mesh = mfem.Mesh(
+        2, nodes.shape[0], n_cells, 0, 2
+    )  # dim, nvert, nelem, nbdr, spaceDim
+    for node in nodes:
+        mesh.AddVertex(node)
+    add = mesh.AddQuad if section.cell_type == "quad" else mesh.AddTriangle
+    for conn in cells:
+        add(*(int(v) for v in conn))
     mesh.FinalizeTopology()
     mesh.Finalize()
-
-    # Per-cell tags (region or default 1)
-    tags = None
-    cell_data = m.cell_data_dict if hasattr(m, "cell_data_dict") else {}
-    # Try common names used by our VTU/XDMF writers
-    for key in ("cell_tags", "tags", "region", "mat"):
-        if key in cell_data:
-            arr = cell_data[key]
-            if isinstance(arr, dict):
-                # `a or b` truth-tests the array and raises for len > 1, so the
-                # fallback has to be an explicit None check. meshio keys this
-                # dict by cell type ("quad"), but the writer may have used
-                # "quadrilateral" — take the sole block when the key misses.
-                picked = arr.get(ctype)
-                if picked is None:
-                    picked = next(iter(arr.values()), None)
-                arr = picked
-            if arr is not None:
-                tags = np.asarray(arr, dtype=np.int32)[:n_cells]
-                break
-
-    return mesh, tags, n_cells
+    return mesh, section.cell_tags, n_cells
 
 
 def _voigt_strain_from_dshape(dshape_np: np.ndarray) -> np.ndarray:

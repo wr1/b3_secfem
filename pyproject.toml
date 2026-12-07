@@ -12,6 +12,7 @@ license = "MIT"
 # `uv venv --system-site-packages` so they remain visible.
 dependencies = [
     "meshio>=5.3",
+    "h5py>=3.8",  # dolfinx two-grid XDMF is read without dolfinx
     # Standalone fenicsx environments need numpy<2 to match the ABI of the
     # system (apt) fenics-dolfinx / petsc4py build (numpy 1.26.x): re-pin there
     # with `uv pip install 'numpy<2'` (see Makefile). Unpinned here because the

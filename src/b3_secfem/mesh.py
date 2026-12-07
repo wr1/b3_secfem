@@ -1,6 +1,8 @@
 """Mesh I/O for b3_secfem.
 
-Two ingestion paths:
+dolfinx-side helpers. The neutral reader/writer (winding, tag rule, dolfinx
+two-grid files) is :mod:`b3_secfem.mesh_io`; this module only holds what needs a
+live dolfinx mesh, plus the thin array writer ``write_quad_xdmf``.
 
 1. ``read_xdmf(path)``: native FEniCSx XDMF reader. Returns the dolfinx
    mesh plus the cell-tags MeshTags that map to ``region_materials``.
@@ -16,12 +18,11 @@ without a working FEniCSx install.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
-if TYPE_CHECKING:
-    pass
+from .mesh_io import TAG_KEY
 
 
 def read_xdmf(path: str | Path, comm=None) -> tuple[Any, Any]:
@@ -52,12 +53,10 @@ def read_xdmf(path: str | Path, comm=None) -> tuple[Any, Any]:
             raise RuntimeError(msg)
         mesh.topology.create_connectivity(mesh.topology.dim, mesh.topology.dim)
         cell_tags = None
-        for name in ("cell_tags", "mesh_tags", "Cell tags"):
-            try:
-                cell_tags = xf.read_meshtags(mesh, name=name)
-                break
-            except (RuntimeError, KeyError):
-                continue
+        try:
+            cell_tags = xf.read_meshtags(mesh, name=TAG_KEY)
+        except (RuntimeError, KeyError):
+            cell_tags = None
     if cell_tags is None:
         cell_tags = _cell_tags_via_meshio(path, mesh)
     return mesh, cell_tags
@@ -75,32 +74,24 @@ def _cell_tags_via_meshio(path: str | Path, mesh: Any):
     step attaches materials to the wrong cells, silently.
     """
     try:
-        import meshio
         import numpy as _np
         from dolfinx.mesh import meshtags
     except ImportError:
         return None
 
-    try:
-        m = meshio.read(str(path))
-    except Exception:
-        return None
+    from .mesh_io import read_section_mesh
 
-    values = None
-    for name, blocks in (m.cell_data or {}).items():
-        if "tag" in name.lower():
-            values = _np.concatenate([_np.asarray(b).ravel() for b in blocks])
-            break
+    values = read_section_mesh(path).cell_tags
     if values is None:
         return None
 
     dim = mesh.topology.dim
     n = mesh.topology.index_map(dim).size_local
     perm = mesh.topology.original_cell_index[:n]
-    ordered = _np.asarray(values, dtype=_np.int32)[perm]
+    ordered = values[perm]
     mesh.topology.create_connectivity(dim, dim)
     mt = meshtags(mesh, dim, _np.arange(n, dtype=_np.int32), ordered)
-    mt.name = "cell_tags"
+    mt.name = TAG_KEY
     return mt
 
 
@@ -139,43 +130,16 @@ def write_quad_xdmf(
     cells. Writing in input order removes that failure mode rather than
     handling it.
 
-    Winding is corrected in place (shoelace, same convention as the rest of the
-    package) and the corrected connectivity is returned.
+    Winding is corrected (:func:`b3_secfem.mesh_io.orient_ccw`, the package's one
+    shoelace) and the corrected connectivity is returned.
     """
-    import meshio
+    from .mesh_io import SectionMesh, orient_ccw, write_section_mesh
 
     coords = np.asarray(coords, dtype=np.float64)
-    quads = np.asarray(quads).copy()
-
-    p = coords[quads]
-    shoelace = (
-        p[:, 0, 0] * p[:, 1, 1]
-        - p[:, 1, 0] * p[:, 0, 1]
-        + p[:, 1, 0] * p[:, 2, 1]
-        - p[:, 2, 0] * p[:, 1, 1]
-        + p[:, 2, 0] * p[:, 3, 1]
-        - p[:, 3, 0] * p[:, 2, 1]
-        + p[:, 3, 0] * p[:, 0, 1]
-        - p[:, 0, 0] * p[:, 3, 1]
-    )
-    flip = shoelace < 0
-    if flip.any():
-        quads[flip] = quads[flip][:, [0, 3, 2, 1]]
-
-    # meshio wants 3D points; the section lives in z = 0.
-    pts = np.zeros((coords.shape[0], 3), dtype=np.float64)
-    pts[:, :2] = coords
-
-    cell_data = None
-    if cell_tags is not None:
-        cell_data = {"cell_tags": [np.asarray(cell_tags, dtype=np.int32)]}
-
-    meshio.write(
-        str(path),
-        meshio.Mesh(points=pts, cells=[("quad", quads)], cell_data=cell_data),
-        file_format="xdmf",
-    )
-    return quads
+    cells, _flip = orient_ccw(coords, np.asarray(quads))
+    tags = None if cell_tags is None else np.asarray(cell_tags, dtype=np.int32)
+    write_section_mesh(path, SectionMesh(coords[:, :2], cells, "quad", tags, {}, None))
+    return cells
 
 
 def solver_cell_tags(result: Any, mesh_path: str | Path) -> np.ndarray:
@@ -189,18 +153,14 @@ def solver_cell_tags(result: Any, mesh_path: str | Path) -> np.ndarray:
     backend = getattr(result, "backend", "fenicsx")
 
     if backend == "mfem":
-        # _load_mfem_mesh preserves input cell order, so file order IS solver
-        # order and meshio can read the tags without dolfinx.
-        import meshio
+        # the mfem loader keeps file cell order, so file order IS solver order
+        from .mesh_io import read_section_mesh
 
-        m = meshio.read(str(mesh_path))
-        for name, blocks in (m.cell_data or {}).items():
-            if "tag" in name.lower():
-                return np.concatenate([np.asarray(b).ravel() for b in blocks]).astype(
-                    int
-                )
-        msg = f"no cell tags found in {mesh_path}"
-        raise ValueError(msg)
+        tags = read_section_mesh(mesh_path).cell_tags
+        if tags is None:
+            msg = f"no cell tags found in {mesh_path}"
+            raise ValueError(msg)
+        return tags.astype(int)
 
     _, cell_tags = read_xdmf(mesh_path)
     if cell_tags is None:
@@ -260,57 +220,33 @@ def from_gxbeam_vtu(path: str | Path) -> dict[str, Any]:
     (theta, radians). Quad winding must be CCW when viewed from +z; we
     validate and flip if necessary.
     """
-    import meshio
     from dolfinx import mesh as dmesh
     from mpi4py import MPI
 
-    m = meshio.read(str(path))
-    types = {cb.type for cb in m.cells}
-    if types != {"quad"}:
+    from .mesh_io import read_section_mesh
+
+    loaded = read_section_mesh(path)  # counter-clockwise cells, file order
+    if loaded.cell_type != "quad":
         raise ValueError(
-            f"{path}: the dolfinx path takes an all-quad mesh, got cell types {sorted(types)} "
+            f"{path}: the dolfinx path takes an all-quad mesh, got {loaded.cell_type} cells "
             "(mixed tri + quad sections: backend='secfempp')"
         )
-    quads = np.concatenate([cb.data.astype(np.int64) for cb in m.cells])
-    if quads is None:
-        msg = f"no quad cells in {path}"
-        raise ValueError(msg)
-
-    nodes = m.points[:, :2].astype(np.float64)
-    n_cells = quads.shape[0]
-
-    # Validate CCW winding (signed shoelace area > 0); flip non-CCW quads.
-    p = nodes[quads]
-    sa = (
-        p[:, 0, 0] * p[:, 1, 1]
-        - p[:, 1, 0] * p[:, 0, 1]
-        + p[:, 1, 0] * p[:, 2, 1]
-        - p[:, 2, 0] * p[:, 1, 1]
-        + p[:, 2, 0] * p[:, 3, 1]
-        - p[:, 3, 0] * p[:, 2, 1]
-        + p[:, 3, 0] * p[:, 0, 1]
-        - p[:, 0, 0] * p[:, 3, 1]
-    )
-    flip = sa < 0
-    if flip.any():
-        quads[flip] = quads[flip][:, [0, 3, 2, 1]]
+    n_cells = loaded.cells.shape[0]
 
     # Convert CCW (BL, BR, TR, TL) -> dolfinx 0.10 tensor-product ordering
     # (BL, TL, BR, TR) by the permutation [0, 3, 1, 2].
-    quads_dolfinx = quads[:, [0, 3, 1, 2]]
+    quads_dolfinx = loaded.cells[:, [0, 3, 1, 2]]
 
     domain = _ufl_quad_domain()
-    dolfinx_mesh = dmesh.create_mesh(MPI.COMM_WORLD, quads_dolfinx, domain, nodes)
-
-    cell_data = m.cell_data_dict if hasattr(m, "cell_data_dict") else {}
-    mat_props = _extract_cell_array(cell_data, "mat_props", "quad", n_cells, 10)
-    theta = _extract_cell_array(cell_data, "theta", "quad", n_cells, None)
+    dolfinx_mesh = dmesh.create_mesh(
+        MPI.COMM_WORLD, quads_dolfinx, domain, loaded.points
+    )
 
     return {
         "mesh": dolfinx_mesh,
         "n_cells": n_cells,
-        "mat_props": mat_props,
-        "theta": theta,
+        "mat_props": _cell_array(loaded.cell_data, "mat_props", n_cells, 10),
+        "theta": _cell_array(loaded.cell_data, "theta", n_cells, None),
     }
 
 
@@ -323,16 +259,15 @@ def _ufl_quad_domain():
     return ufl.Mesh(e)
 
 
-def _extract_cell_array(
-    cell_data: dict, key: str, ctype: str, n_cells: int, expected_cols: int | None
+def _cell_array(
+    cell_data: dict, key: str, n_cells: int, expected_cols: int | None
 ) -> np.ndarray | None:
-    """Pull a per-cell array out of meshio cell_data_dict; None if missing."""
+    """Per-cell array from ``SectionMesh.cell_data``; None if the key is absent."""
     if key not in cell_data:
         return None
-    arr = cell_data[key].get(ctype)
-    if arr is None:
-        return None
-    arr = np.asarray(arr)
+    arr = np.asarray(cell_data[key])
+    if arr.ndim == 2 and arr.shape[1] == 1:
+        arr = arr[:, 0]
     if arr.shape[0] != n_cells:
         msg = f"{key}: expected {n_cells} rows, got {arr.shape[0]}"
         raise ValueError(msg)
