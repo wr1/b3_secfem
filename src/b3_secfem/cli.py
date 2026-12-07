@@ -91,7 +91,6 @@ def _result_to_json(res: Any) -> dict[str, Any]:
         "M": np.asarray(res.M, dtype=float).tolist(),
         "shear_center": _as_xy(res.shear_center),
         "tension_center": _as_xy(res.tension_center),
-        "elastic_center": _as_xy(res.elastic_center),
         "mass_center": _as_xy(res.mass_center),
         "backend": getattr(res, "backend", "fenicsx"),
     }
@@ -165,7 +164,6 @@ def main(argv: list[str] | None = None) -> int:
     _print_K(res.K, console)
     console.print(f"Shear centre:   {res.shear_center}")
     console.print(f"Tension centre: {res.tension_center}")
-    console.print(f"Elastic centre: {res.elastic_center}")
     console.print(f"Mass centre:    {res.mass_center}")
     return 0
 

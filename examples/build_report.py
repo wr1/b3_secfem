@@ -205,7 +205,6 @@ def _typst_for_run(run: dict, png_rel: str) -> str:
     notes_block = "\n".join(f"- {n}" for n in run["notes"])
     cx, cy = run["res"].tension_center
     sx, sy = run["res"].shear_center
-    ex, ey = run["res"].elastic_center
     mx, my = run["res"].mass_center
     return f"""
 == {run['label']}
@@ -214,11 +213,11 @@ def _typst_for_run(run: dict, png_rel: str) -> str:
 
 #figure(
   image("{png_rel}", width: 95%),
-  caption: [Mesh with centres (red = elastic/tension, orange = mass, green = shear) and neutral axes (from elastic centre)],
+  caption: [Mesh with centres (red = tension, orange = mass, green = shear) and neutral axes (from tension centre)],
 )
 
 *Centres:*
-- tension/elastic: ({cx:+.3e}, {cy:+.3e})
+- tension: ({cx:+.3e}, {cy:+.3e})
 - mass:            ({mx:+.3e}, {my:+.3e})
 - shear:           ({sx:+.3e}, {sy:+.3e})
 

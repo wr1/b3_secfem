@@ -45,7 +45,6 @@ def _result() -> SectionResult:
         R=eye,
         shear_center=(0.0, 0.0),
         tension_center=(0.0, 0.0),
-        elastic_center=(0.0, 0.0),
         mass_center=(0.0, 0.0),
         mesh=_FakeMesh(),
     )

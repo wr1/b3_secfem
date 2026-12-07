@@ -10,7 +10,7 @@ import numpy as np
 def compute_centres(
     mesh: Any, C_func: Any, rho_func: Any, K: np.ndarray, M: np.ndarray
 ) -> dict[str, tuple[float, float]]:
-    """Tension, elastic (mass), shear, and mass centres of the section.
+    """Tension, mass and shear centres of the section.
 
     - Tension centre (axial-stiffness / elastic centroid):
           (xT, yT) = (int E33 x dA, int E33 y dA) / int E33 dA
@@ -27,7 +27,6 @@ def compute_centres(
       precision for a single isotropic material.
     - Mass centre (centroid of mass / rho):
           (xM, yM) = (int rho x dA, int rho y dA) / int rho dA
-    - Elastic centre: alias for mass centre (kept for backward compat in v0.x).
     - Shear centre (xs, ys): the point where unit transverse forces
       (Vx, Vy) produce no rate of twist about z. Derived from the
       compliance ``S = K^{-1}``:
@@ -55,9 +54,9 @@ def compute_centres(
     if int_rho > 0.0:
         int_rho_x = float(fem.assemble_scalar(fem.form(rho_func * x[0] * ufl.dx)))
         int_rho_y = float(fem.assemble_scalar(fem.form(rho_func * x[1] * ufl.dx)))
-        elastic = (int_rho_x / int_rho, int_rho_y / int_rho)
+        mass = (int_rho_x / int_rho, int_rho_y / int_rho)
     else:
-        elastic = (float("nan"), float("nan"))
+        mass = (float("nan"), float("nan"))
 
     shear: tuple[float, float] = (float("nan"), float("nan"))
     try:
@@ -69,8 +68,7 @@ def compute_centres(
 
     return {
         "tension": tension,
-        "mass": elastic,  # the rho one
-        "elastic": elastic,  # compat alias (mass centre)
+        "mass": mass,
         "shear": shear,
     }
 

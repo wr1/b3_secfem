@@ -168,7 +168,6 @@ def _solve_cpp(inp):
         backend="secfempp",
         shear_center=tuple(r["shear_center"]),
         tension_center=tuple(r["tension_center"]),
-        elastic_center=tuple(r["mass_center"]),
         mass_center=tuple(r["mass_center"]),
         K_section_xy=r["K_section_xy"],
         unit_load=ul,
@@ -230,7 +229,7 @@ def from_gxbeam_vtu(path):
 
 
 def plot_section(inp, res, out_path, **kwargs):
-    """Render mesh + centres (elastic, mass, shear) + neutral axes; see viz.plot_section."""
+    """Render mesh + centres (tension, mass, shear) + neutral axes; see viz.plot_section."""
     from .viz import plot_section as _ps
 
     return _ps(inp, res, out_path, **kwargs)

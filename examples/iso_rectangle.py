@@ -55,10 +55,9 @@ def main() -> None:
     console.print(f"\nE * A           = {EA:.3e}     (got K[Fz,Fz] = {res.K[2, 2]:.3e})")
     console.print(f"0.141 G a^4     = {GJ_roark:.3e}     (got K[Mz,Mz] = {res.K[5, 5]:.3e})")
     console.print(f"\nTension centre  = {res.tension_center}")
-    console.print(f"Elastic centre  = {res.elastic_center}")
     console.print(f"Mass centre     = {res.mass_center}")
 
-    # Produce plot showing centres (elastic, shear, mass) + neutral axes
+    # Produce plot showing centres (tension, shear, mass) + neutral axes
     out_dir = Path(__file__).parent / "example_out"
     out_dir.mkdir(parents=True, exist_ok=True)
     png = plot_section(inp, res, out_dir / "iso_rectangle.png", title="Iso rectangle (steel 100x100mm)")

@@ -173,9 +173,10 @@ def test_import_does_not_load_heavy_modules():
 
 
 def test_removed_names_are_gone():
-    """0.3.0 clean cuts: no shim modules."""
+    """0.3.0 clean cuts: no shim modules, no elastic_center alias."""
     import importlib
 
     for mod in ("b3_secfem.forms", "b3_secfem.spaces", "b3_secfem._meshlib"):
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(mod)
+    assert "elastic_center" not in b3_secfem.SectionResult.model_fields

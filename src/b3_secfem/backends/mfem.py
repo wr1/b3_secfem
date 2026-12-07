@@ -365,7 +365,6 @@ def solve(inp: SectionInput) -> SectionResult:
         R=R_mat,
         shear_center=centres["shear"],
         tension_center=centres["tension"],
-        elastic_center=centres["elastic"],
         mass_center=centres["mass"],
         K_section_xy=K_section_xy,
         u_solutions=u_solutions,
@@ -824,7 +823,7 @@ def _build_mass(mom: dict) -> np.ndarray:
 
 
 def _compute_centres_mfem(mom: dict, K: np.ndarray) -> dict:
-    """Tension / mass / elastic / shear centres (matches post.compute_centres)."""
+    """Tension / mass / shear centres (matches post.compute_centres)."""
     iE = mom["iE"]
     tension = (mom["iEx"] / iE, mom["iEy"] / iE) if iE != 0 else (float("nan"),) * 2
     m = mom["m"]
@@ -836,7 +835,7 @@ def _compute_centres_mfem(mom: dict, K: np.ndarray) -> dict:
             shear = (-S[5, 1] / S[5, 5], S[5, 0] / S[5, 5])
     except np.linalg.LinAlgError:
         pass
-    return {"tension": tension, "mass": mass, "elastic": mass, "shear": shear}
+    return {"tension": tension, "mass": mass, "shear": shear}
 
 
 def _inplane_shear(mesh, fes, C_per_cell, ksolve, xs, ys, area: float):

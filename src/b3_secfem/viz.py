@@ -5,9 +5,9 @@ Renders a single PNG per section showing:
   - The quad mesh (grey edges, lightly filled).
   - Region tags as a discrete colour map (when more than one region is
     present in the SectionInput).
-  - The tension (elastic stiffness centroid), mass, and shear centres as
+  - The tension (stiffness centroid), mass, and shear centres as
     labelled markers.
-  - Neutral (principal bending) axes drawn from the tension/elastic centre,
+  - Neutral (principal bending) axes drawn from the tension centre,
     scaled by the relative magnitude of the two principal bending stiffnesses
     (eigenvectors of K[3:5,3:5] sub-block, rotated 90° to align with zero-strain lines).
 
@@ -116,21 +116,20 @@ def plot_section(
 
 
 def _draw_overlay(ax, res: SectionResult, nodes, bbox):
-    """Draw centres (elastic/tension, mass, shear) + neutral axes; return matplotlib (handles, labels)."""
+    """Draw centres (tension, mass, shear) + neutral axes; return matplotlib (handles, labels)."""
     handles = []
     labels = []
 
     tx, ty = res.tension_center
     sx, sy = res.shear_center
-    ex, _ey = res.elastic_center
-    mx, my = getattr(res, "mass_center", ex)  # fallback for any legacy result
+    mx, my = res.mass_center
 
     if np.isfinite(tx) and np.isfinite(ty):
         (h,) = ax.plot(
             [tx], [ty], "o", color="#cc0000", markersize=8, markeredgecolor="white"
         )
         handles.append(h)
-        labels.append(f"elastic/tension ({tx:+.2e}, {ty:+.2e})")
+        labels.append(f"tension ({tx:+.2e}, {ty:+.2e})")
     if np.isfinite(mx) and np.isfinite(my):
         (h,) = ax.plot(
             [mx], [my], "v", color="#dd6600", markersize=8, markeredgecolor="white"
@@ -152,7 +151,7 @@ def _draw_overlay(ax, res: SectionResult, nodes, bbox):
         eigvecs = eigvecs[:, order]
         L = 0.45 * max(bbox[1] - bbox[0], bbox[3] - bbox[2])
         mag = eigvals / eigvals.max()
-        # Neutral axes pass through the tension/elastic (stiffness) centre
+        # Neutral axes pass through the tension (stiffness) centre
         cx_e, cy_e = (tx, ty) if np.isfinite(tx) else (0.0, 0.0)
         for k, (lam, vec) in enumerate(zip(eigvals, eigvecs.T, strict=True)):
             ex_dir = np.array([vec[1], -vec[0]])

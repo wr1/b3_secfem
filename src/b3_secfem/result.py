@@ -13,7 +13,10 @@ class SectionResult(BaseModel):
 
     K, M, S, R are pure numpy arrays (6, 6) in [Fx, Fy, Fz, Mx, My, Mz] order.
     Centres are (x, y) tuples in section coordinates.
-    mass_center is the rho-weighted centroid; elastic_center is its alias for compat.
+    Three different points, three names: ``tension_center`` (E33-weighted centroid),
+    ``mass_center`` (rho-weighted centroid) and ``shear_center``; plus the
+    K-self-consistent axial-bending decoupling point ``elastic_center_decoupling``
+    (what ``K_elastic_center`` re-references K to).
 
     ``K`` is assembled about the **section origin** (the mesh/pitch-axis frame), so
     its bending AND torsion diagonals are reference-dependent. Bending carries a
@@ -49,7 +52,6 @@ class SectionResult(BaseModel):
     weighting."""
     shear_center: tuple[float, float]
     tension_center: tuple[float, float]
-    elastic_center: tuple[float, float]
     mass_center: tuple[float, float]
 
     K_section_xy: float | None = None
@@ -98,8 +100,7 @@ class SectionResult(BaseModel):
         Solved directly from ``K`` so that translating there exactly cancels the
         axial-bending coupling: ``dx = -K[Fz,My]/K[Fz,Fz]``,
         ``dy = K[Fz,Mx]/K[Fz,Fz]``. (This is the K-self-consistent elastic centre;
-        it may differ at the ~1% level from the geometry-based ``elastic_center``/
-        ``tension_center`` depending on how those are computed.)
+        it may differ at the ~1% level from the geometry-based ``tension_center``.)
         """
         kaa = float(self.K[2, 2])
         if kaa <= 0.0:

@@ -62,7 +62,7 @@ def test_hollow_cylinder_axial_bending_torsion(tmp_path):
 
 
 def test_hollow_cylinder_centres(tmp_path):
-    """Symmetric annulus: tension and elastic centres at the origin."""
+    """Symmetric annulus: tension and mass centres at the origin."""
     iso = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     path, _info = _built(tmp_path, hollow_cylinder, 0.05, 0.005, 64, 4)
     inp = SectionInput(
@@ -70,7 +70,6 @@ def test_hollow_cylinder_centres(tmp_path):
     )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-12)
-    np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-12)
     np.testing.assert_allclose(res.mass_center, (0.0, 0.0), atol=1e-12)
 
 
@@ -125,7 +124,6 @@ def test_solid_ellipse_centres(tmp_path):
     )
     res = solve(inp, backend="fenicsx")
     np.testing.assert_allclose(res.tension_center, (0.0, 0.0), atol=1e-6)
-    np.testing.assert_allclose(res.elastic_center, (0.0, 0.0), atol=1e-6)
     np.testing.assert_allclose(res.mass_center, (0.0, 0.0), atol=1e-6)
     np.testing.assert_allclose(res.shear_center, (0.0, 0.0), atol=1e-6)
 

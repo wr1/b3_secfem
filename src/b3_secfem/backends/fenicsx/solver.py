@@ -239,7 +239,6 @@ def solve(inp: SectionInput) -> SectionResult:
         R=R_mat,
         shear_center=centres["shear"],
         tension_center=centres["tension"],
-        elastic_center=centres["elastic"],
         mass_center=centres["mass"],
         K_section_xy=K_section_xy,
         u_solutions=u_solutions,

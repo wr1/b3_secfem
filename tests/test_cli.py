@@ -19,7 +19,6 @@ def _fake_result(**overrides):
         M=np.eye(6) * 0.5,
         shear_center=(0.1, 0.2),
         tension_center=(0.0, 0.0),
-        elastic_center=(0.05, 0.05),
         mass_center=(0.03, 0.04),
         backend="fenicsx",
         K_section_xy=1.23e6,
@@ -107,7 +106,6 @@ def test_result_to_json_numeric_only():
         "M",
         "shear_center",
         "tension_center",
-        "elastic_center",
         "mass_center",
         "backend",
     }
