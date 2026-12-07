@@ -7,7 +7,7 @@ description: 2D composite cross-section solver — K, M, centres, and unit-load 
 
 ```python
 from b3_secfem.adapters import anba_frame
-from b3_secfem import OrthotropicMaterial, RegionMat, SectionInput, solve
+from b3_secfem import OrthotropicMaterial, RegionMat, SectionInput, anba_frame, solve
 
 mat = OrthotropicMaterial(
     E1=140e9, E2=10e9, E3=10e9,
@@ -16,9 +16,9 @@ mat = OrthotropicMaterial(
 )
 inp = SectionInput(
     mesh_path="section.xdmf",
-    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))  # fibre along −z},
+    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))},  # fibre along −z
 )
-res = solve(inp)          # or solve(inp, backend="mfem")
+res = solve(inp, backend="fenicsx")   # or backend="mfem"; required, no default
 print(res.K)              # [Fx, Fy, Fz, Mx, My, Mz]
 print(res.shear_center)
 ```

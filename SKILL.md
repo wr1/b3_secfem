@@ -77,20 +77,18 @@ warm_up(linear_solver="lu", recover=True)
 inp = SectionInput(
     mesh_path=...,
     region_materials=...,
-    backend="fenicsx",          # production default
     linear_solver="lu",         # invsec medium default
 )
-res = solve(inp)
+res = solve(inp, backend="fenicsx")   # backend is required (fenicsx | mfem | secfempp)
 ```
 
-Env knobs (used by `b3_surrogate`):
+Backend and linear solver are explicit arguments (`solve(..., backend=)`, `SectionInput.linear_solver`);
+no environment variable selects them. Remaining env reads:
 
-| Variable | Default (invsec) | Meaning |
-|----------|------------------|---------|
-| `B3_SECFEM_BACKEND` | `fenicsx` | `fenicsx` \| `mfem` |
-| `B3_SECFEM_LINEAR_SOLVER` | `lu` | `lu` \| `gamg` \| `ilu` (fenicsx only) |
-| `B3_SECFEM_SKIP_WARMUP` | unset | `1` skips dummy solve (debug) |
-| `XDG_CACHE_HOME` | `~/.cache` | FFCx under `$XDG_CACHE_HOME/fenics` |
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `B3_SECFEM_MFEM_ASSEMBLE` | `bulk` | mfem assembly path |
+| `XDG_CACHE_HOME` | `~/.cache` | FFCx under `$XDG_CACHE_HOME/fenics` (set by `prepare_env`) |
 
 ## b3_surrogate integration
 
@@ -114,8 +112,7 @@ serial `for design: evaluate_section(...)` loop. That includes:
 | Training-set builds in examples | `_evaluate_jobs` |
 
 **Single** section (CLI `eval`, one-off smoke, one reference calibrate) may call
-`evaluate_section` directly — still inherits `B3_SECFEM_BACKEND=fenicsx` and
-`linear_solver=lu` defaults when env is prepared.
+`evaluate_section` directly (it passes `backend` and `linear_solver` explicitly).
 
 ### Do not (invsec)
 

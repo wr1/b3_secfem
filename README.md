@@ -33,9 +33,8 @@ cross-validation of the formulation. See [Backends](#backends) below.
 ## Quickstart
 
 ```python
-from b3_secfem.adapters import anba_frame
 from b3_secfem import (
-    OrthotropicMaterial, RegionMat, SectionInput, SectionResult, solve,
+    OrthotropicMaterial, RegionMat, SectionInput, SectionResult, anba_frame, solve,
     write_quad_xdmf,
 )
 
@@ -50,9 +49,9 @@ mat = OrthotropicMaterial(
 
 inp = SectionInput(
     mesh_path="section.xdmf",
-    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))  # fibre along −z},
+    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))},  # fibre along −z
 )
-res: SectionResult = solve(inp)
+res: SectionResult = solve(inp, backend="fenicsx")
 print(res.K)             # 6x6 stiffness, [Fx,Fy,Fz,Mx,My,Mz]
 print(res.shear_center)
 ```
