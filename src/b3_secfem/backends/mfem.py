@@ -295,9 +295,9 @@ def solve(inp: SectionInput) -> SectionResult:
     fes = mfem.FiniteElementSpace(mesh, fec, 3)
 
     # Section operators. Bulk path tabulates geometry once and reuses for all three.
-    from .bulk_assemble import resolve_assemble_mode, tabulate_fes
+    from .bulk_assemble import resolve_assembly, tabulate_fes
 
-    mode = resolve_assemble_mode()
+    mode = resolve_assembly(inp.assembly)
     tables = tabulate_fes(mesh, fes) if mode != "python" else None
     E = _assemble_voigt_form(
         C_per_cell, fes, "xy", "xy", mesh=mesh, tables=tables, mode=mode
@@ -507,6 +507,7 @@ def assemble_stiffness_matrix(
     C_per_cell: np.ndarray,
     mesh: Any,
     degree: int = 2,
+    assembly: str = "bulk",
 ) -> "sp.csr_matrix":
     """Assemble the core in-plane stiffness operator E using the MFEM backend.
 
@@ -514,6 +515,7 @@ def assemble_stiffness_matrix(
     making direct numeric comparison with the fenicsx backend trivial.
     """
     _require_mfem()
+    from .bulk_assemble import resolve_assembly
 
     n_cells = C_per_cell.shape[0]
 
@@ -529,7 +531,9 @@ def assemble_stiffness_matrix(
     # _voigt_strain_from_dshape). Default ordering is fine here.
     fes = mfem.FiniteElementSpace(mesh, fec, 3)
 
-    return _assemble_voigt_form(C_per_cell, fes, "xy", "xy", mesh=mesh)
+    return _assemble_voigt_form(
+        C_per_cell, fes, "xy", "xy", mesh=mesh, mode=resolve_assembly(assembly)
+    )
 
 
 # =============================================================================
@@ -651,16 +655,16 @@ def _assemble_voigt_form(
     *,
     mesh=None,
     tables=None,
-    mode: str | None = None,
+    mode: str,
 ):
     """Assemble ∫ B_test^T C B_trial dA as a scipy CSR.
 
-    Default path is bulk numba/numpy (``B3_SECFEM_MFEM_ASSEMBLE``); set
-    ``mode="python"`` for the original ``PyBilinearFormIntegrator`` callback.
+    ``mode`` is the resolved engine (:func:`resolve_assembly`): ``numba`` / ``numpy`` bulk
+    tabulation, or ``python`` for the original ``PyBilinearFormIntegrator`` callback.
     """
-    from .bulk_assemble import assemble_voigt_bulk, resolve_assemble_mode
+    from .bulk_assemble import assemble_voigt_bulk
 
-    m = mode if mode is not None else resolve_assemble_mode()
+    m = mode
     if m == "python":
         a = mfem.BilinearForm(fes)
         a.AddDomainIntegrator(_VoigtFormIntegrator(C_per_cell, test_kind, trial_kind))

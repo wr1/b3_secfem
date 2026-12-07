@@ -88,6 +88,16 @@ class SectionInput(BaseModel):
         ),
     )
 
+    assembly: Literal["bulk", "numba", "numpy", "python"] = Field(
+        "bulk",
+        description=(
+            "mfem operator assembly: 'bulk' (numba when importable, else numpy), "
+            "'numba' (raises when numba is missing), 'numpy', or 'python' (the original "
+            "per-element integrator). Same bilinear form, results differ by summation "
+            "order. Ignored by fenicsx and secfempp."
+        ),
+    )
+
     region_materials: dict[int, RegionMat] | None = None
 
     per_cell_material: list[Material] | None = None

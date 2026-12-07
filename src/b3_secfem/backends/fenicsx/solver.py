@@ -103,7 +103,7 @@ def solve(inp: SectionInput) -> SectionResult:
 
     linear_solver = inp.linear_solver
     # "auto" (the default): medium sections pay more for GAMG setup than for the solve, so LU below 20k dofs. An
-    # explicit "gamg" / "lu" / "ilu" is used as given (B3_SECFEM_FORCE_GAMG is gone).
+    # explicit "gamg" / "lu" / "ilu" is used as given.
     if linear_solver == "auto":
         ndof = int(V.dofmap.index_map.size_local) * int(V.dofmap.index_map_bs)
         linear_solver = "lu" if ndof < 20_000 else "gamg"

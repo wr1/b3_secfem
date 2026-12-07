@@ -125,21 +125,10 @@ def test_mfem_backend_full_solve_runs(tmp_path):
     backend produces a complete SectionResult on a real mesh.
     """
     pytest.importorskip("mfem")
-    pytest.importorskip("dolfinx")  # used only to build the mesh file
+    from b3_secfem.geometry import rectangle
 
-    from dolfinx import mesh as dmesh
-    from mpi4py import MPI
-
-    from b3_secfem import write_xdmf
-
-    m = dmesh.create_rectangle(
-        MPI.COMM_WORLD,
-        [(-0.05, -0.05), (0.05, 0.05)],
-        [4, 4],
-        cell_type=dmesh.CellType.quadrilateral,
-    )
-    p = tmp_path / "tiny.xdmf"
-    write_xdmf(p, m)
+    mesh, _info = rectangle(0.1, 0.1, 4, 4)
+    p = mesh.write(tmp_path / "tiny.xdmf")
 
     mat = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     inp = SectionInput(

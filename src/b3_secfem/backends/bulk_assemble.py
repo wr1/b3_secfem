@@ -12,7 +12,6 @@ match the Python integrator up to roundoff.
 
 from __future__ import annotations
 
-import os
 from typing import Any, Literal
 
 import numpy as np
@@ -336,21 +335,19 @@ def assemble_voigt_bulk(
     return A.tocsr()
 
 
-def resolve_assemble_mode() -> str:
-    """``B3_SECFEM_MFEM_ASSEMBLE``: bulk (default) | python | numba | numpy.
+def resolve_assembly(assembly: str) -> str:
+    """``SectionInput.assembly`` -> the engine that runs: ``numba`` | ``numpy`` | ``python``.
 
-    Assembly implementation only (same bilinear form; results differ by summation order), so it stays an env knob
-    (allowlisted in tests/no_fallback_allowlist.txt). An unknown value raises instead of silently picking bulk.
+    ``bulk`` is numba when it is importable, else numpy. ``numba`` raises when numba
+    is missing (an explicit request is never downgraded). Assembly is an
+    implementation choice only: same bilinear form, results differ by summation order.
     """
-    raw = os.environ.get("B3_SECFEM_MFEM_ASSEMBLE", "bulk").strip().lower()
-    if raw in ("bulk", "auto", ""):
+    if assembly == "bulk":
         return "numba" if _HAS_NUMBA else "numpy"
-    if raw in ("python", "py", "integrator"):
-        return "python"
-    if raw == "numba" and not _HAS_NUMBA:
-        raise RuntimeError("B3_SECFEM_MFEM_ASSEMBLE=numba but numba is not importable")
-    if raw in ("numba", "numpy"):
-        return raw
+    if assembly == "numba" and not _HAS_NUMBA:
+        raise RuntimeError("assembly='numba' but numba is not importable")
+    if assembly in ("numba", "numpy", "python"):
+        return assembly
     raise ValueError(
-        f"B3_SECFEM_MFEM_ASSEMBLE={raw!r}: expected bulk | python | numba | numpy"
+        f"assembly={assembly!r}: expected 'bulk' | 'numba' | 'numpy' | 'python'"
     )

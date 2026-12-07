@@ -54,7 +54,7 @@ parent:  prepare_env() / pin OMP=1 / XDG_CACHE_HOME shared
 | Warm each worker once | `b3_secfem.warm_up(linear_solver="lu", recover=True)` in initializer |
 | Share FFCx cache | `prepare_env()` → `XDG_CACHE_HOME` → `…/fenics` |
 | Pin threads | `OMP/OPENBLAS/MKL_NUM_THREADS=1` when N_proc > 1 |
-| Medium sections | `SectionInput(..., linear_solver="lu")` or `B3_SECFEM_LINEAR_SOLVER=lu` |
+| Medium sections | `SectionInput(..., linear_solver="lu")` |
 | Submit all jobs up front | saturate the pool; no serial “start process per design” |
 
 ### Do not
@@ -82,12 +82,12 @@ inp = SectionInput(
 res = solve(inp, backend="fenicsx")   # backend is required (fenicsx | mfem | secfempp)
 ```
 
-Backend and linear solver are explicit arguments (`solve(..., backend=)`, `SectionInput.linear_solver`);
-no environment variable selects them. Remaining env reads:
+Backend, linear solver and mfem assembly are explicit arguments (`solve(..., backend=)`,
+`SectionInput.linear_solver`, `SectionInput.assembly`); no environment variable selects them.
+The only env var set is:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `B3_SECFEM_MFEM_ASSEMBLE` | `bulk` | mfem assembly path |
 | `XDG_CACHE_HOME` | `~/.cache` | FFCx under `$XDG_CACHE_HOME/fenics` (set by `prepare_env`) |
 
 ## b3_surrogate integration
@@ -134,11 +134,11 @@ API: `b3_secfem.bench.profile_solve`, `profile_matrix`.
 
 ## mfem bulk / numba (optional)
 
-Default mfem assembly uses bulk+numba when installed (`B3_SECFEM_MFEM_ASSEMBLE`):
+Default mfem assembly uses bulk+numba when installed (`SectionInput.assembly`):
 
 | value | meaning |
 |-------|---------|
-| `bulk` / unset | numba if available else numpy bulk |
+| `bulk` (default) | numba if available else numpy bulk |
 | `numba` / `numpy` | force engine |
 | `python` | original `PyBilinearFormIntegrator` |
 

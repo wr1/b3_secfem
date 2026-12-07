@@ -355,18 +355,10 @@ def run_strain_comparison(mat_key: str = "iso", nx: int = 12, ny: int = 8) -> di
 
 def make_rectangle_xdmf(path: str | Path, a=0.2, b=0.1, nx=16, ny=10) -> None:
     """Write a structured quad rectangle to XDMF (consumed by both backends)."""
-    from dolfinx import mesh as dmesh
-    from mpi4py import MPI
+    from .geometry import rectangle
 
-    from b3_secfem import write_xdmf
-
-    m = dmesh.create_rectangle(
-        MPI.COMM_WORLD,
-        [(-a / 2, -b / 2), (a / 2, b / 2)],
-        [nx, ny],
-        cell_type=dmesh.CellType.quadrilateral,
-    )
-    write_xdmf(path, m)
+    mesh, _info = rectangle(a, b, nx, ny)
+    mesh.write(path)
 
 
 # ---------------------------------------------------------------------------

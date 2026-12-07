@@ -10,7 +10,6 @@ Run:
 
 from __future__ import annotations
 
-import os
 import tempfile
 import time
 from pathlib import Path
@@ -30,7 +29,6 @@ def main() -> None:
 
     # Warm fenicsx forms + numba kernels once
     print("warming fenicsx + numba …")
-    os.environ["B3_SECFEM_LINEAR_SOLVER"] = "lu"
     warm_up(linear_solver="lu", recover=False)
     if _HAS_NUMBA:
         with tempfile.TemporaryDirectory() as td:
@@ -41,8 +39,8 @@ def main() -> None:
                 region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                 degree=2,
                 backend="mfem",
+                assembly="numba",
             )
-            os.environ["B3_SECFEM_MFEM_ASSEMBLE"] = "numba"
             solve(inp, backend=inp.backend)  # compile numba + path
 
     head = (
@@ -142,13 +140,10 @@ def main() -> None:
 
             # --- full solve warm ---
             def time_solve(backend: str, assemble_mode: str | None = None, base=base) -> tuple[float, np.ndarray]:
-                if assemble_mode:
-                    os.environ["B3_SECFEM_MFEM_ASSEMBLE"] = assemble_mode
-                elif "B3_SECFEM_MFEM_ASSEMBLE" in os.environ:
-                    del os.environ["B3_SECFEM_MFEM_ASSEMBLE"]
                 inp = SectionInput(
                     **base,
                     backend=backend,
+                    **({"assembly": assemble_mode} if assemble_mode else {}),
                     **({"linear_solver": "lu"} if backend == "fenicsx" else {}),
                 )
                 solve(inp, backend=inp.backend)  # warm
