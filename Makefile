@@ -22,7 +22,8 @@ MAMBA_RUN ?= micromamba run -n $(MAMBA_ENV)
 .PHONY: help install test test-pure smoke lint format pre-commit check clean install-venv docs-figures docs
 
 PURE_TESTS := tests/test_materials.py tests/test_adapters.py \
-	tests/test_config.py tests/test_public_api.py tests/test_cli.py tests/test_common.py
+	tests/test_config.py tests/test_public_api.py tests/test_cli.py tests/test_common.py \
+	tests/test_require_rho.py
 
 help:
 	@echo "b3_secfem developer targets:"

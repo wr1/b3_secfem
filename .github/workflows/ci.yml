@@ -49,8 +49,12 @@ jobs:
         run: |
           python -m pytest -q --tb=short \
             tests/test_materials.py \
-            tests/test_rotation3d.py \
-            tests/test_config.py
+            tests/test_adapters.py \
+            tests/test_config.py \
+            tests/test_public_api.py \
+            tests/test_cli.py \
+            tests/test_common.py \
+            tests/test_require_rho.py
 
   # Optional: PyMFEM wheel path (no dolfinx). Fails soft if wheels missing.
   test-mfem:
