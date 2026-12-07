@@ -28,13 +28,14 @@ def _fake_result(**overrides):
     return SimpleNamespace(**base)
 
 
-def _write_spec(tmp_path: Path) -> Path:
+def _write_spec(tmp_path: Path, **extra) -> Path:
     spec = {
         "mesh_path": "x.xdmf",
         "region_materials": {
             "1": {"material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},
                   "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]}
         },
+        **extra,
     }
     p = tmp_path / "spec.json"
     p.write_text(json.dumps(spec))
@@ -55,10 +56,20 @@ def test_cli_missing_spec_nonzero():
     assert rc == 1
 
 
+def _fake_solve(seen):
+    def solve(inp, backend):
+        seen.append(backend)
+        return _fake_result(backend=backend)
+
+    return solve
+
+
 def test_cli_json_output(monkeypatch, tmp_path: Path, capsys):
-    p = _write_spec(tmp_path)
-    monkeypatch.setattr(b3_secfem, "solve", lambda inp, backend=None: _fake_result())
+    p = _write_spec(tmp_path, backend="fenicsx")
+    seen = []
+    monkeypatch.setattr(b3_secfem, "solve", _fake_solve(seen))
     rc = main([str(p), "--json"])
+    assert seen == ["fenicsx"]  # the spec's backend reaches solve
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     assert len(data["K"]) == 6
@@ -71,12 +82,12 @@ def test_cli_json_output(monkeypatch, tmp_path: Path, capsys):
 
 
 def test_cli_json_short_flag(monkeypatch, tmp_path: Path, capsys):
-    p = _write_spec(tmp_path)
-    monkeypatch.setattr(
-        b3_secfem, "solve", lambda inp, backend=None: _fake_result(backend="mfem")
-    )
+    p = _write_spec(tmp_path, backend="fenicsx")
+    seen = []
+    monkeypatch.setattr(b3_secfem, "solve", _fake_solve(seen))
     rc = main([str(p), "-j", "--backend", "mfem"])
     assert rc == 0
+    assert seen == ["mfem"]  # --backend overrides the spec
     data = json.loads(capsys.readouterr().out)
     assert data["backend"] == "mfem"
 
@@ -107,3 +118,10 @@ def test_spec_without_frame_vectors_raises():
     reg = {"material": {"E": 1e9, "nu": 0.3, "rho": 1000}, "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]}
     with pytest.raises(ValueError, match="material type"):
         _build_input({"mesh_path": "x.xdmf", "region_materials": {"1": reg}})
+
+
+def test_cli_no_backend_is_an_error(monkeypatch, tmp_path: Path, capsys):
+    p = _write_spec(tmp_path)
+    monkeypatch.setattr(b3_secfem, "solve", _fake_solve([]))
+    assert main([str(p), "-j"]) == 2
+    assert "no backend" in capsys.readouterr().err

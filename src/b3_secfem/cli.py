@@ -141,7 +141,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from . import solve
 
-    res = solve(inp, backend=args.backend)
+    backend = args.backend or spec.get("backend")
+    if backend is None:
+        print('error: no backend: pass --backend or set "backend" in the spec (fenicsx|mfem)', file=sys.stderr)
+        return 2
+    res = solve(inp, backend=backend)
 
     if args.json:
         json.dump(_result_to_json(res), sys.stdout, indent=2)
