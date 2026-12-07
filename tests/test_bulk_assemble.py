@@ -37,7 +37,7 @@ def _rect_mesh_and_C(nx=8, ny=6, degree=2):
             make_rectangle_xdmf(path, nx=nx, ny=ny)
             inp = SectionInput(
                 mesh_path=path,
-                region_materials={1: RegionMat(material=mat)},
+                region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                 degree=degree,
                 backend="mfem",
             )

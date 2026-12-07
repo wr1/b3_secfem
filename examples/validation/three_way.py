@@ -39,6 +39,7 @@ from validation._common import (  # noqa: E402
     rel_per_dof,
 )
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     IsotropicMaterial,
     OrthotropicMaterial,
@@ -161,13 +162,12 @@ def solve_secfem(
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=mats,
-        per_cell_beta_deg=np.asarray(beta, float),
-        per_cell_alpha_deg=np.asarray(alpha, float),
+        per_cell_frame=np.stack([anba_frame(a, b) for a, b in np.broadcast(np.asarray(alpha, float), np.asarray(beta, float))]),
         backend="fenicsx",
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     return _pack_K(
         res.K,
         {

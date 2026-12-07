@@ -85,7 +85,7 @@ if backend == "fenicsx":
 else:
     from b3_secfem.config import SectionInput, RegionMat
     inp = SectionInput(mesh_path=mesh_path,
-                       region_materials={1: RegionMat(material=mat)}, degree=2)
+                       region_materials={1: RegionMat(material=mat, frame=np.eye(3))}, degree=2)
     native, _tags, n_cells = be._load_mfem_mesh(inp)
 
 C = np.tile(C_local, (n_cells, 1, 1))
@@ -154,11 +154,11 @@ else:
     mat = OrthotropicMaterial(**{k: v for k, v in spec.items() if k != "kind"})
 
 inp = SectionInput(mesh_path=mesh_path,
-                   region_materials={1: RegionMat(material=mat)},
+                   region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                    degree=2, backend=backend)
 
 t0 = time.perf_counter()
-res = solve(inp)
+res = solve(inp, backend=inp.backend)
 t1 = time.perf_counter()
 
 print(json.dumps({
@@ -250,10 +250,10 @@ else:
     mat = OrthotropicMaterial(**{k: v for k, v in spec.items() if k != "kind"})
 
 inp = SectionInput(mesh_path=mesh_path,
-                   region_materials={1: RegionMat(material=mat)},
+                   region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
                    degree=2, backend=backend)
 
-res = solve(inp)
+res = solve(inp, backend=inp.backend)
 t0 = time.perf_counter()
 basis = recover_strains(res)
 unit = recover_unit_load_strains(res)
@@ -506,7 +506,7 @@ t_import1 = time.perf_counter()
 mat = IsotropicMaterial(E=100e9, nu=0.3, rho=2000.0)
 kwargs = dict(
     mesh_path=mesh_path,
-    region_materials={1: RegionMat(material=mat)},
+    region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     degree=2,
     backend=backend,
 )
@@ -519,7 +519,7 @@ times_recover = []
 K_ref = None
 for i in range(n_warm + 1):
     t0 = time.perf_counter()
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     t1 = time.perf_counter()
     times_solve.append(t1 - t0)
     if do_recover:

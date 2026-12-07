@@ -9,8 +9,7 @@ from typing import Any
 import numpy as np
 
 from b3_secfem import OrthotropicMaterial
-from b3_secfem.adapters import secfem_to_anba_angles, swap23
-from b3_secfem.rotation3d import _rotation_matrix_3x3, fibre_direction
+from b3_secfem.adapters import anba_frame, swap23
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / "examples"
@@ -92,8 +91,8 @@ FORCE_ORDER_SECFEM = ["Fx", "Fy", "Fz", "Mx", "My", "Mz"]
 
 
 def anba_angles(beta_deg: float, alpha_deg: float) -> tuple[float, float]:
-    """secfem (β, α) → ANBA (fiber, plane). See adapters.secfem_to_anba_angles."""
-    return secfem_to_anba_angles(beta_deg, alpha_deg)
+    """Mapping (β = ANBA plane, α = ANBA fiber) → ANBA (fiber, plane); the secfem frame is anba_frame(fiber, plane)."""
+    return float(alpha_deg), float(beta_deg)
 
 # gxbeam: [F1=Fz, F2=Fx, F3=Fy, M1=Mz, M2=Mx, M3=My] → secfem order.
 _GX_TO_SECFEM = np.array([1, 2, 0, 4, 5, 3])
@@ -138,12 +137,12 @@ def sonata_anba_as_secfem(mat: OrthotropicMaterial) -> OrthotropicMaterial:
 
 def principal_axes(beta_deg: float, alpha_deg: float) -> dict[str, list[float]]:
     """Material 1/2/3 unit vectors in global (x, y, z)."""
-    R = _rotation_matrix_3x3(beta_deg, alpha_deg)
+    R = anba_frame(alpha_deg, beta_deg)
     return {
-        "axis1_fibre": (R @ np.array([1.0, 0.0, 0.0])).tolist(),
-        "axis2": (R @ np.array([0.0, 1.0, 0.0])).tolist(),
-        "axis3": (R @ np.array([0.0, 0.0, 1.0])).tolist(),
-        "fibre": fibre_direction(beta_deg, alpha_deg).tolist(),
+        "axis1_fibre": R[:, 0].tolist(),
+        "axis2": R[:, 1].tolist(),
+        "axis3": R[:, 2].tolist(),
+        "fibre": R[:, 0].tolist(),
     }
 
 
@@ -214,6 +213,15 @@ def mat_to_dict(mat: OrthotropicMaterial) -> dict[str, Any]:
 
 
 def mat_from_dict(d: dict[str, Any]) -> OrthotropicMaterial:
+    if "rho" not in d or d["rho"] is None:
+        raise ValueError(
+            f"material {d.get('name')!r} has no rho; a density is required. None is invented."
+        )
+    rho = float(d["rho"])
+    if not np.isfinite(rho) or rho <= 0.0:
+        raise ValueError(
+            f"material {d.get('name')!r} rho {d['rho']!r} is not a positive finite density"
+        )
     return OrthotropicMaterial(
         E1=d["E1"],
         E2=d["E2"],
@@ -224,7 +232,7 @@ def mat_from_dict(d: dict[str, Any]) -> OrthotropicMaterial:
         nu12=d["nu12"],
         nu13=d["nu13"],
         nu23=d["nu23"],
-        rho=d.get("rho", 0.0),
+        rho=rho,
         name=d.get("name"),
     )
 

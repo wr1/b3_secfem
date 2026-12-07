@@ -6,7 +6,7 @@ engines so they see the exact same mesh and per-cell material data:
   * gxbeam reference: ``compute_section_from_mesh(coords, quads, mat_props, theta)``
     (the VTU-loading path silently uses a hard-coded Al material — we go via
     the array entry point so the per-cell mat_props are actually consumed).
-  * b3_secfem SUT: ``from_gxbeam_vtu(p)`` then ``solve(SectionInput(...))``.
+  * b3_secfem SUT: ``from_gxbeam_vtu(p)`` then ``solve(SectionInput(...), backend=...)``.
 
 Outputs:
 
@@ -36,6 +36,7 @@ import dolfinx  # noqa: F401, E402
 
 import numpy as np
 
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (
     IsotropicMaterial,
     OrthotropicMaterial,
@@ -308,9 +309,9 @@ def run_case(case: Case, out_dir: Path, with_anba: bool = False) -> dict:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[case.material] * info["n_cells"],
-        per_cell_alpha_deg=np.degrees(info["theta"]),
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.degrees(info["theta"]))]),
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K_us = to_gxbeam_order(res.K)
     M_us = to_gxbeam_order(res.M)
 

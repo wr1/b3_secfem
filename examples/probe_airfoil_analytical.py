@@ -37,6 +37,7 @@ from cross_check_b3_gx import (  # noqa: E402
 )
 from _anba_runner_host import anba_section_from_arrays  # noqa: E402
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     SectionInput,
     from_gxbeam_vtu,
@@ -193,9 +194,9 @@ def main() -> int:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[STEEL] * info["n_cells"],
-        per_cell_alpha_deg=np.degrees(info["theta"]),
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.degrees(info["theta"]))]),
     )
-    K_us = to_gxbeam_order(solve(inp).K)
+    K_us = to_gxbeam_order(solve(inp, backend=inp.backend).K)
     anba = anba_section_from_arrays(
         coords, quads, STEEL,
         fiber_orientation_deg=np.full(n_cells, 90.0),
@@ -224,14 +225,14 @@ def main() -> int:
     print("Relative error vs analytical (centroidal Iyy convention):")
     ref = (EA_an, GJ_sv, EIx_an, EIy_an_centroid)
     for label, *vals in refs[2:]:
-        rel = [(v - r) / r for v, r in zip(vals, ref)]
+        rel = [(v - r) / r for v, r in zip(vals, ref, strict=True)]
         print(f"  {label:<32} | " + " | ".join(f"{100*r:>13.2f}%" for r in rel))
 
     print()
     print("Relative error vs analytical (origin Iyy convention):")
     ref = (EA_an, GJ_sv, EIx_an, EIy_an_origin)
     for label, *vals in refs[2:]:
-        rel = [(v - r) / r for v, r in zip(vals, ref)]
+        rel = [(v - r) / r for v, r in zip(vals, ref, strict=True)]
         print(f"  {label:<32} | " + " | ".join(f"{100*r:>13.2f}%" for r in rel))
 
     return 0

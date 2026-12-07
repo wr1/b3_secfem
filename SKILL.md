@@ -2,7 +2,7 @@
 name: b3-secfem
 description: >
   Use when running, batching, or integrating b3_secfem section solves (K/M,
-  unit-load strains), especially for b3_invsec dataset sweeps, adaptive refine,
+  unit-load strains), especially for b3_surrogate dataset sweeps, adaptive refine,
   or end-of-opt / surrogate multi-section validation — always fenicsx + batched
   pool — or when tuning fenicsx performance, JIT/cold-start, linear_solver, or
   process pools.
@@ -83,7 +83,7 @@ inp = SectionInput(
 res = solve(inp)
 ```
 
-Env knobs (used by `b3_invsec`):
+Env knobs (used by `b3_surrogate`):
 
 | Variable | Default (invsec) | Meaning |
 |----------|------------------|---------|
@@ -92,9 +92,9 @@ Env knobs (used by `b3_invsec`):
 | `B3_SECFEM_SKIP_WARMUP` | unset | `1` skips dummy solve (debug) |
 | `XDG_CACHE_HOME` | `~/.cache` | FFCx under `$XDG_CACHE_HOME/fenics` |
 
-## b3_invsec integration
+## b3_surrogate integration
 
-`b3_invsec.dataset._evaluate_jobs` already:
+`b3_surrogate.dataset._evaluate_jobs` already:
 
 1. Calls `_prepare_workers()` (threads + cache + `BACKEND=fenicsx` + `LINEAR_SOLVER=lu`)
 2. Uses one spawn `ProcessPoolExecutor` with `initializer=_worker_init` → `warm_up`
@@ -124,7 +124,7 @@ serial `for design: evaluate_section(...)` loop. That includes:
 - Switching end-of-opt multi-section runs to `mfem` for “speed” (it is slower
   on medium invsec meshes; fenicsx+lu warm is the production path)
 
-Prefer `b3_invsec dataset …` / `build_dataset` / `adaptive.evaluate_designs` /
+Prefer `b3_surrogate dataset …` / `build_dataset` / `adaptive.evaluate_designs` /
 `_evaluate_jobs` over ad-hoc loops.
 
 ## When to profile

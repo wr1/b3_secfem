@@ -337,12 +337,18 @@ def assemble_voigt_bulk(
 
 
 def resolve_assemble_mode() -> str:
-    """``B3_SECFEM_MFEM_ASSEMBLE``: bulk (default) | python | numba | numpy."""
+    """``B3_SECFEM_MFEM_ASSEMBLE``: bulk (default) | python | numba | numpy.
+
+    Assembly implementation only (same bilinear form; results differ by summation order), so it stays an env knob
+    (allowlisted in tests/no_fallback_allowlist.txt). An unknown value raises instead of silently picking bulk.
+    """
     raw = os.environ.get("B3_SECFEM_MFEM_ASSEMBLE", "bulk").strip().lower()
     if raw in ("bulk", "auto", ""):
         return "numba" if _HAS_NUMBA else "numpy"
     if raw in ("python", "py", "integrator"):
         return "python"
+    if raw == "numba" and not _HAS_NUMBA:
+        raise RuntimeError("B3_SECFEM_MFEM_ASSEMBLE=numba but numba is not importable")
     if raw in ("numba", "numpy"):
         return raw
-    return "numba" if _HAS_NUMBA else "numpy"
+    raise ValueError(f"B3_SECFEM_MFEM_ASSEMBLE={raw!r}: expected bulk | python | numba | numpy")

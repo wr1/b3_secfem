@@ -45,7 +45,7 @@ def test_sectioninput_accepts_valid_backends():
     for b in ("fenicsx", "mfem"):
         inp = SectionInput(
             mesh_path="dummy.vtu",
-            region_materials={1: RegionMat(material=mat)},
+            region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
             backend=b,
         )
         assert inp.backend == b
@@ -58,7 +58,7 @@ def test_sectioninput_rejects_invalid_backend():
     with pytest.raises(ValidationError):
         SectionInput(
             mesh_path="dummy.vtu",
-            region_materials={1: RegionMat(material=mat)},
+            region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
             backend="nonexistent-backend-xyz",
         )
 
@@ -70,7 +70,7 @@ def test_get_backend_fenicsx_always_available():
 
 
 def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
-    """solve(..., backend="fenicsx") must behave identically to the default."""
+    """solve() has no default backend (F27): omitting it is a TypeError; backend="fenicsx" solves."""
     # We only need the module to be importable; the actual heavy test that
     # exercises a full solve lives in test_iso_rectangle.py (which we can
     # also call with the kwarg).
@@ -93,16 +93,16 @@ def test_solve_explicit_backend_fenicsx_kwarg(tmp_path):
     mat = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     inp = SectionInput(
         mesh_path=p,
-        region_materials={1: RegionMat(material=mat)},
+        region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     )
 
-    res_default = solve(inp)
+    with pytest.raises(TypeError):
+        solve(inp)
+    with pytest.raises(ValueError, match="not in"):
+        solve(inp, backend="nonexistent")
     res_explicit = solve(inp, backend="fenicsx")
-
-    assert res_default.backend == "fenicsx"
     assert res_explicit.backend == "fenicsx"
-    np.testing.assert_allclose(res_default.K, res_explicit.K, rtol=1e-12)
-    np.testing.assert_allclose(res_default.M, res_explicit.M, rtol=1e-12)
+    assert np.all(np.isfinite(res_explicit.K))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -144,10 +144,9 @@ def test_mfem_backend_full_solve_runs(tmp_path):
     mat = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     inp = SectionInput(
         mesh_path=p,
-        region_materials={1: RegionMat(material=mat)},
-        backend="mfem",
+        region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
     )
-    res = solve(inp)
+    res = solve(inp, backend="mfem")
     assert res.backend == "mfem"
     assert res.K.shape == (6, 6)
     assert res.M.shape == (6, 6)

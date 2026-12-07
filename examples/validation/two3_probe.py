@@ -36,8 +36,9 @@ from validation._common import (  # noqa: E402
 )
 
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import SectionInput, from_gxbeam_vtu, solve  # noqa: E402
-from b3_secfem.rotation3d import _bond_T, _rotation_matrix_3x3  # noqa: E402
+from b3_mat.matdb_json import bond  # noqa: E402
 
 
 def _ortho_row(mat) -> np.ndarray:
@@ -72,13 +73,12 @@ def _solve_secfem(coords, quads, mapping, backend: str, work: Path) -> dict:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[mapping.material] * info["n_cells"],
-        per_cell_beta_deg=np.full(info["n_cells"], mapping.beta_deg),
-        per_cell_alpha_deg=np.full(info["n_cells"], mapping.alpha_deg),
+        per_cell_frame=np.stack([anba_frame(a, b) for a, b in np.broadcast(np.full(info["n_cells"], mapping.alpha_deg), np.full(info["n_cells"], mapping.beta_deg))]),
         backend=backend,  # type: ignore[arg-type]
         linear_solver="lu",
         degree=2,
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K = np.asarray(res.K, dtype=float)
     area = float(np.asarray(res.area)) if hasattr(res, "area") else None
     rec: dict = {
@@ -101,8 +101,7 @@ def _solve_secfem(coords, quads, mapping, backend: str, work: Path) -> dict:
         w = w / w.sum()
         # Fz = index 2. Global Voigt (11,22,33,23,13,12) = (xx,yy,zz,...).
         sig_g = np.einsum("c,cv->v", w, fields.sigma[2])
-        R = _rotation_matrix_3x3(mapping.beta_deg, mapping.alpha_deg)
-        sig_l = np.linalg.inv(_bond_T(R)) @ sig_g
+        sig_l = np.linalg.inv(bond(anba_frame(mapping.alpha_deg, mapping.beta_deg))) @ sig_g
         rec["sigma_Fz_global_mean"] = sig_g.tolist()
         rec["sigma_Fz_local_mean"] = sig_l.tolist()
         rec["sigma_local_order"] = ["s11", "s22", "s33", "s23", "s13", "s12"]

@@ -82,6 +82,8 @@ def warm_up(
         log.info("warm_up: dolfinx not available; skipping")
         return 0.0
 
+    import numpy as np
+
     from . import IsotropicMaterial, RegionMat, SectionInput, solve
     from . import recover_unit_load_strains
     from .bench import make_rectangle_xdmf
@@ -93,12 +95,12 @@ def warm_up(
         mat = IsotropicMaterial(E=100e9, nu=0.3, rho=2000.0)
         inp = SectionInput(
             mesh_path=mesh_path,
-            region_materials={1: RegionMat(material=mat)},
+            region_materials={1: RegionMat(material=mat, frame=np.eye(3))},
             degree=degree,
             backend="fenicsx",
             linear_solver=linear_solver,  # type: ignore[arg-type]
         )
-        res = solve(inp)
+        res = solve(inp, backend="fenicsx")
         if recover:
             recover_unit_load_strains(res)
     dt = time.perf_counter() - t0

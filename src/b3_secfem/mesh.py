@@ -265,11 +265,11 @@ def from_gxbeam_vtu(path: str | Path) -> dict[str, Any]:
     from mpi4py import MPI
 
     m = meshio.read(str(path))
-    quads = None
-    for cb in m.cells:
-        if cb.type == "quad":
-            quads = cb.data.astype(np.int64)
-            break
+    types = {cb.type for cb in m.cells}
+    if types != {"quad"}:
+        raise ValueError(f"{path}: the dolfinx path takes an all-quad mesh, got cell types {sorted(types)} "
+                         "(mixed tri + quad sections: backend='secfempp')")
+    quads = np.concatenate([cb.data.astype(np.int64) for cb in m.cells])
     if quads is None:
         msg = f"no quad cells in {path}"
         raise ValueError(msg)

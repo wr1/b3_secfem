@@ -30,6 +30,7 @@ from cross_check_b3_gx import (  # noqa: E402
     gen_ellipse_solid,
     ortho_row,
 )
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     SectionInput,
     from_gxbeam_vtu,
@@ -77,9 +78,9 @@ def main() -> int:
         inp = SectionInput(
             mesh_path=vtu_b3,
             per_cell_material=[UD_CARBON] * info["n_cells"],
-            per_cell_alpha_deg=np.full(info["n_cells"], ang_deg),
+            per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.full(info["n_cells"], ang_deg))]),
         )
-        res = solve(inp)
+        res = solve(inp, backend=inp.backend)
         K_us = to_gxbeam_order(res.K)
 
         # Print rows: gxbeam, b3_secfem, rel-err
@@ -87,7 +88,7 @@ def main() -> int:
         # so EA=K[0,0], GAx=K[1,1], GAy=K[2,2], GJ=K[3,3], EIx=K[4,4], EIy=K[5,5]
         gx_vals = [K_gx[i, i] for i in range(6)]
         us_vals = [K_us[i, i] for i in range(6)]
-        rel = [abs(u - g) / max(abs(g), 1e-30) for u, g in zip(us_vals, gx_vals)]
+        rel = [abs(u - g) / max(abs(g), 1e-30) for u, g in zip(us_vals, gx_vals, strict=True)]
         print(
             f"  {ang_deg:>6.1f} | gxbeam     | "
             + " | ".join(f"{v:>14.4e}" for v in gx_vals)

@@ -16,11 +16,10 @@ from b3_secfem import anba_to_secfem_input
 
 place = anba_to_secfem_input(mat_anba, fiber, plane)
 # place.material is the same card
-# place.beta_deg = plane
-# place.alpha_deg = fiber
+# place.frame = anba_frame(fiber, plane)  (columns e1, e2, e3)
 ```
 
-The card is not rewritten. ANBA’s `transformation_matrix(plane, fiber)` (`sn = −sin`) equals secfem’s bond `T` at those angles — pinned in `tests/test_adapters.py`.
+The card is not rewritten. ANBA’s `transformation_matrix(plane, fiber)` (`sn = −sin`) equals the bond matrix of that frame (`b3_mat.matdb_json.bond`) — pinned in `tests/test_adapters.py`.
 
 <img src="/figures/formulas.png" alt="secfem R and the ANBA drop-in" />
 

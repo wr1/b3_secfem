@@ -55,7 +55,7 @@ def _inp(tmp_path) -> SectionInput:
     steel = IsotropicMaterial(E=210e9, nu=0.3, rho=7850.0)
     return SectionInput(
         mesh_path=tmp_path / "missing.xdmf",
-        region_materials={1: RegionMat(material=steel)},
+        region_materials={1: RegionMat(material=steel, frame=np.eye(3))},
     )
 
 

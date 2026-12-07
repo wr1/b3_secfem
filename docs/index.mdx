@@ -6,6 +6,7 @@ description: 2D composite cross-section solver — K, M, centres, and unit-load 
 **b3_secfem** takes a 2-D mesh of a prismatic section and per-element orthotropic placement, and returns the 6×6 stiffness `K` and mass `M`, plus shear / tension / mass centres. Production backend is FEniCSx; MFEM is a cross-check engine.
 
 ```python
+from b3_secfem.adapters import anba_frame
 from b3_secfem import OrthotropicMaterial, RegionMat, SectionInput, solve
 
 mat = OrthotropicMaterial(
@@ -15,7 +16,7 @@ mat = OrthotropicMaterial(
 )
 inp = SectionInput(
     mesh_path="section.xdmf",
-    region_materials={1: RegionMat(material=mat, beta_deg=0.0, alpha_deg=90.0)},
+    region_materials={1: RegionMat(material=mat, frame=anba_frame(90.0, 0.0))  # fibre along −z},
 )
 res = solve(inp)          # or solve(inp, backend="mfem")
 print(res.K)              # [Fx, Fy, Fz, Mx, My, Mz]

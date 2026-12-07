@@ -36,9 +36,25 @@ matching the public ``examples/anbax_C_section.py``).
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
+
+def require_rho(mat_spec: dict) -> float:
+    """Density from an ANBA material spec. Missing or non-finite rho raises; never 0."""
+    if "rho" not in mat_spec or mat_spec["rho"] is None:
+        name = mat_spec.get("name", mat_spec.get("type", "?"))
+        raise ValueError(
+            f"material {name!r} has no rho; ANBA mass needs a density from the material database. "
+            "A real value is required; none is invented."
+        )
+    rho = float(mat_spec["rho"])
+    if not math.isfinite(rho):
+        name = mat_spec.get("name", mat_spec.get("type", "?"))
+        raise ValueError(f"material {name!r} rho {mat_spec['rho']!r} is not finite")
+    return rho
+
 
 _LOADS = (
     ([1.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
@@ -138,7 +154,7 @@ def main() -> int:
         if mat_spec["type"] == "isotropic":
             return material.IsotropicMaterial(
                 [float(mat_spec["E"]), float(mat_spec["nu"])],
-                float(mat_spec.get("rho", 0.0)),
+                require_rho(mat_spec),
             )
         if mat_spec["type"] == "orthotropic":
             # ANBA's OrthotropicMaterial 3x3 layout (per material.cpp):
@@ -154,7 +170,7 @@ def main() -> int:
                 dtype=np.float64,
             )
             return material.OrthotropicMaterial(
-                prop, float(mat_spec.get("rho", 0.0))
+                prop, require_rho(mat_spec)
             )
         msg = f"unknown material type: {mat_spec['type']}"
         raise ValueError(msg)

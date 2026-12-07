@@ -489,7 +489,7 @@ def plot_source_table(rows: list[Cmp], dest: Path | None = None) -> Path:
          "secfem keeps the committed convention (α=0: 2=thickness,\n3=tangent) — same as ANBA. A card swap breaks the match."),
         ("axis23_z", "2↔3 on the beam",
          "α=90 1:1 vs swap23: EA/bending = 75% (E2 vs E3 on z).",
-         "Contract: α=90 → EA = E3·A, same as ANBA.\nPinned in tests/test_rotation3d.py."),
+         "Contract: α=90 → EA = E3·A, same as ANBA.\nPinned in tests/test_adapters.py."),
         ("adapter", "2↔3 card bridge (gxbeam)",
          "gxbeam --gx-swap23 at α=90 brings gxbeam EA onto E3·A.\nShear residual is unchanged.",
          "Bridge belongs on the gxbeam side only;\nsecfem itself needs no swap."),

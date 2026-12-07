@@ -14,6 +14,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from b3_secfem.adapters import anba_frame
 import numpy as np
 from mpi4py import MPI
 from dolfinx import mesh as dmesh
@@ -59,9 +60,9 @@ def main() -> None:
         for alpha in (0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0):
             inp = SectionInput(
                 mesh_path=path,
-                region_materials={1: RegionMat(material=glass, beta_deg=0.0, alpha_deg=alpha)},
+                region_materials={1: RegionMat(material=glass, frame=anba_frame(alpha, 0.0))},
             )
-            res = solve(inp)
+            res = solve(inp, backend=inp.backend)
             E_eff = res.K[2, 2] / (a * b)
             table.add_row(f"{alpha:.1f}", f"{res.K[2, 2]:.3e}", f"{E_eff:.3e}")
 

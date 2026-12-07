@@ -24,14 +24,14 @@ only a single grid::
     Error: Couldn't read file .../section.xdmf as xdmf
     XDMF reader: Only supports one grid right now.
 
-``b3_af.afmesh`` writes one grid per region tag (one per unique material+angle pair),
+The retired airfoil quad mesher wrote one grid per region tag (one per unique material+angle pair),
 so every real blade section is multi-grid and this backend rejects it outright. It
-therefore cannot currently stand in for fenicsx in ``b3_invsec`` — which was the reason
+therefore cannot currently stand in for fenicsx in ``b3_surrogate`` — which was the reason
 to want it, since fenicsx's FFCx JIT makes each worker process heavy to start.
 
 To make it usable, in rough order of effort:
   1. multi-grid XDMF read (or read the mesh once and apply cell tags separately);
-  2. ``recover_strains`` — ``b3_invsec.evaluate`` needs the 7 unit-load strain fields,
+  2. ``recover_strains`` — ``b3_surrogate.evaluate`` needs the 7 unit-load strain fields,
      not just K/M.
 Until (1) and (2) land, ``solve(inp, backend="mfem")`` works only on single-region
 meshes.
@@ -89,6 +89,10 @@ def _load_mfem_mesh(inp: SectionInput) -> tuple[Any, np.ndarray | None, int]:
     path = Path(inp.mesh_path)
     m = meshio.read(str(path))
 
+    types = {cb.type for cb in m.cells}
+    if len(types) > 1:
+        raise ValueError(f"{path}: the mfem path takes a single cell type, got {sorted(types)} "
+                         "(mixed tri + quad sections: backend='secfempp')")
     # Find first 2D cell block
     cells = None
     ctype = None
@@ -401,30 +405,28 @@ def solve(inp: SectionInput) -> SectionResult:
     d1: dict[int, np.ndarray] = {}
     for i in STAGE1_MODES:
         d1[i] = ksolve(-(Cmat @ d0[i]))
-
-    # Shear chains as ANBA4 (anbax.compute): c0 translation, c1 bending kinematic, c2 bending warping,
-    # c3 shear warping, E c_k = M c_{k-2} - H c_{k-1}. Before c3, c1/c2 are corrected by the axial/torsion
-    # chain combination that makes the RHS orthogonal to the axial and torsion rigid modes (the 2x2
-    # a x = b step); the old chain let the KKT multipliers absorb that part (K00 1e2-1e4x low with UD caps).
-    def _next(prev, cur):
-        return Mmat @ prev - (Cmat @ cur - Cmat.T @ cur)
+    # Stage 2 (shear chains, ANBA4 / Giavotto-Morandini; same as secfempp and the fenicsx backend): the RHS
+    # Mmat c1 - (Cmat - Cmatᵀ) c2 must be orthogonal to the axial and torsion rigid modes; c1 (bending kinematic)
+    # and c2 (bending warping) are corrected by combinations of the axial/torsion chains first. The KKT solve
+    # used to project the unsolvable part away, which was wrong for anisotropic coupling (C9).
+    def rhs2(c1, c2):
+        return Mmat @ c1 - (Cmat @ c2 - Cmat.T @ c2)
 
     ax0, to0 = d0[2], d0[5]
-    va, vt = _next(ax0, d1[2]), _next(to0, d1[5])
+    va, vt = rhs2(d0[2], d1[2]), rhs2(d0[5], d1[5])
     A2 = np.array([[va @ ax0, vt @ ax0], [va @ to0, vt @ to0]])
-    a_dofs = {2: d0[2], 3: d0[3], 4: d0[4], 5: d0[5]}
-    b_dofs = {2: d1[2], 3: d1[3], 4: d1[4], 5: d1[5]}
     d2: dict[int, np.ndarray] = {}
     for sh, bend in ((0, 4), (1, 3)):
-        c1, c2 = d0[bend].copy(), d1[bend].copy()
-        res = _next(c1, c2)
-        xc = np.linalg.solve(A2, [res @ ax0, res @ to0])
-        c2 -= xc[0] * d1[2] + xc[1] * d1[5]
-        c1 -= xc[0] * ax0 + xc[1] * to0
-        d2[sh] = ksolve(_next(c1, c2))
-        d1[sh] = c2
-        a_dofs[bend], b_dofs[bend] = c1, c2
-        a_dofs[sh], b_dofs[sh] = c2, d2[sh]
+        res = rhs2(d0[bend], d1[bend])
+        xc = np.linalg.solve(A2, np.array([res @ ax0, res @ to0]))
+        d1[bend] = d1[bend] - xc[0] * d1[2] - xc[1] * d1[5]
+        d0[bend] = d0[bend] - xc[0] * d0[2] - xc[1] * d0[5]
+        d1[sh] = d1[bend]
+        d2[sh] = ksolve(rhs2(d0[bend], d1[bend]))
+
+    # Total-strain field specs per mode: eps_total = eps_z(a) + eps_xy(b).
+    a_dofs = {0: d1[4], 1: d1[3], 2: d0[2], 3: d0[3], 4: d0[4], 5: d0[5]}
+    b_dofs = {0: d2[0], 1: d2[1], 2: d1[2], 3: d1[3], 4: d1[4], 5: d1[5]}
 
     R_mat, S_mat = _assemble_R_S(mesh, fes, C_per_cell, a_dofs, b_dofs)
     K = R_mat @ np.linalg.solve(S_mat, R_mat.T)

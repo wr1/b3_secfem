@@ -44,6 +44,7 @@ from cross_check_b3_gx import (  # noqa: E402
 )
 from _anba_runner_host import anba_section_from_arrays  # noqa: E402
 from _gx_vtu import write_gx_vtu  # noqa: E402
+from b3_secfem.adapters import anba_frame
 from b3_secfem import (  # noqa: E402
     OrthotropicMaterial,
     SectionInput,
@@ -112,9 +113,9 @@ def main() -> int:
     inp = SectionInput(
         mesh_path=vtu,
         per_cell_material=[UD_CARBON] * info["n_cells"],
-        per_cell_alpha_deg=np.full(info["n_cells"], alpha_deg),
+        per_cell_frame=np.stack([anba_frame(a, 0.0) for a in np.ravel(np.full(info["n_cells"], alpha_deg))]),
     )
-    res = solve(inp)
+    res = solve(inp, backend=inp.backend)
     K_b3 = res.K
 
     print(f"UD-on-ellipse, alpha = {alpha_deg}°, n_cells = {n_cells}")
@@ -126,9 +127,9 @@ def main() -> int:
         sd = 1.0 / np.diag(S)
         names = ["Fx", "Fy", "Fz", "Mx", "My", "Mz"]
         print(f"  {label:<32} | "
-              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, diag)))
+              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, diag, strict=True)))
         print(f"  {'  └─ 1/S diagonal':<32} | "
-              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, sd)))
+              + " | ".join(f"{n}={v:>11.4e}" for n, v in zip(names, sd, strict=True)))
 
     report("gxbeam", K_gx)
     report("b3_secfem", K_b3)

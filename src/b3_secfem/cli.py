@@ -34,24 +34,26 @@ def _build_input(spec: dict) -> SectionInput:
           "region_materials": {
             "1": {
               "material": {"type": "isotropic", "E": 1e9, "nu": 0.3, "rho": 1000},
-              "beta_deg": 0.0,
-              "alpha_deg": 0.0
+              "e1": [1, 0, 0], "e2": [0, 1, 0], "e3": [0, 0, 1]
             }
           }
         }
     """
     rm: dict[int, RegionMat] = {}
-    for k, entry in spec.get("region_materials", {}).items():
+    # every region names its material type and its ply frame vectors (no identity / isotropic defaults)
+    for k, entry in spec["region_materials"].items():
         m = entry["material"]
-        if m.get("type") == "orthotropic":
+        kind = m.get("type")
+        if kind == "orthotropic":
             mat = OrthotropicMaterial(**{kk: v for kk, v in m.items() if kk != "type"})
-        else:
+        elif kind == "isotropic":
             mat = IsotropicMaterial(**{kk: v for kk, v in m.items() if kk != "type"})
-        rm[int(k)] = RegionMat(
-            material=mat,
-            beta_deg=entry.get("beta_deg", 0.0),
-            alpha_deg=entry.get("alpha_deg", 0.0),
-        )
+        else:
+            raise ValueError(f"region {k}: material type must be 'orthotropic' or 'isotropic', got {kind!r}")
+        miss = [a for a in ("e1", "e2", "e3") if a not in entry]
+        if miss:
+            raise ValueError(f"region {k}: missing {miss} (the ply frame vectors are required)")
+        rm[int(k)] = RegionMat(material=mat, frame=np.column_stack([entry["e1"], entry["e2"], entry["e3"]]))
     inp = SectionInput(
         mesh_path=Path(spec["mesh_path"]),
         degree=spec.get("degree", 2),

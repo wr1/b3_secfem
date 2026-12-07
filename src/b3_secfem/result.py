@@ -62,9 +62,9 @@ class SectionResult(BaseModel):
     """
 
     u_solutions: list[Any] | None = None
-    mode_fields: list[Any] | None = None
-    """Per mode ``(UP, U)``: total strain ``eps_z(UP) + eps_xy(U)`` (ANBA chain basis, fenicsx backend).
-    Shear modes use the corrected bending warping as UP; recovery uses these when present."""
+    d0_solutions: list[Any] | None = None
+    """fenicsx: the d_0 field per mode (UFL expression; the bending d_0 carries the shear-chain solvability
+    correction, so recovery must use it rather than rebuild the rigid kinematic)."""
     inplane_shear_warping: Any | None = None
     """Backend-specific warping field (dolfinx Function or mfem GridFunction)
     for the 7th in-plane-shear cell problem. Used by viz.plot_warping."""
@@ -75,6 +75,8 @@ class SectionResult(BaseModel):
     """Per-cell unrotated ply stiffness. ``eps_mat = C_local^{-1} @ sigma_mat``."""
     mesh: Any | None = None
     oci: np.ndarray | None = None
+    unit_load: Any | None = None
+    """backend='secfempp': UnitLoadStrainField computed in C++ (returned by recover_unit_load_strains)."""
     """Map from dolfinx cell index to input-spec cell index, or identity."""
 
     @property
