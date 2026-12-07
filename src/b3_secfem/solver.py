@@ -9,18 +9,15 @@ Coordinate convention (single source of truth):
 Two-stage chain solve (Morandini 2010, simplified) — see
 ``backends.fenicsx.solver`` (reference) and ``backends.mfem`` (cross-check).
 
-Mode constants are re-exported from ``backends.common`` for recovery and
-callers that historically imported them from this module.
+The mode constants live in ``backends.common``.
 """
 
 from __future__ import annotations
 
-from .backends.common import ALL_MODES, STAGE1_MODES, STAGE2_MODES
 from .config import SectionInput
 from .result import SectionResult
 
-# Re-export for existing internal imports (recovery.py etc.)
-__all__ = ["ALL_MODES", "STAGE1_MODES", "STAGE2_MODES", "solve"]
+__all__ = ["solve"]
 
 
 def solve(inp: SectionInput) -> SectionResult:

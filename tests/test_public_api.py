@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -111,7 +112,7 @@ def test_cli_parses_backend(monkeypatch, tmp_path: Path):
 
     captured: dict = {}
 
-    def fake_solve(inp, backend=None):
+    def fake_solve(inp, backend):
         captured["backend_kw"] = backend
         captured["inp_backend"] = inp.backend
         return SimpleNamespace(
@@ -152,3 +153,29 @@ def test_strain_fields_reject_non_ndarray():
         StrainField(epsilon=[0], sigma=[0], cell_areas=[0])
     with pytest.raises(ValidationError):
         UnitLoadStrainField(epsilon=[0], sigma=[0], cell_areas=[0])
+
+
+def test_import_does_not_load_heavy_modules():
+    """``import b3_secfem`` stays at pydantic + numpy; FEM, scipy, meshio stay lazy."""
+    import subprocess
+
+    code = (
+        "import sys\n"
+        "import b3_secfem\n"
+        "bad = [m for m in ('scipy','ufl','dolfinx','mfem','matplotlib','meshio') "
+        "if m in sys.modules or any(k.startswith(m + '.') for k in sys.modules)]\n"
+        "raise SystemExit('loaded ' + ','.join(bad) if bad else 0)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_removed_names_are_gone():
+    """0.3.0 clean cuts: no shim modules."""
+    import importlib
+
+    for mod in ("b3_secfem.forms", "b3_secfem.spaces", "b3_secfem._meshlib"):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(mod)
